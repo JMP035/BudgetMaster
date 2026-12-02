@@ -20,6 +20,7 @@ import { useKeyboardHeight } from "./useKeyboardHeight";
 import { NewCategorySheet } from "./NewCategorySheet";
 import { formatMoney, shortDateLabel } from "../services/format";
 import { isSmsFeatureOn } from "../services/features";
+import { accountHintText } from "../services/AccountHint";
 
 interface Props {
     onAdd: (tx: Transaction) => void;
@@ -40,6 +41,8 @@ export default function AddScreen({ onAdd, settings, accounts = [] }: Props) {
     const [dateStr, setDateStr] = useState(formatDateOnly(new Date()));
     const [showDatePicker, setShowDatePicker] = useState(false);
     const [showNewCat, setShowNewCat] = useState(false);
+    // Cuenta o tarjeta del movimiento (opcional). No se reinicia al cambiar entre gasto e ingreso.
+    const [accountId, setAccountId] = useState<string | null>(null);
     const kb = useKeyboardHeight();
     const tutScroll = useTutorialScroll('add');
     // Pegar un SMS y analizarlo no usa el permiso ni la bandeja de SMS: está disponible siempre,
@@ -53,6 +56,8 @@ export default function AddScreen({ onAdd, settings, accounts = [] }: Props) {
     const smsBtnRef = useTutorialRef('add_sms_btn');
     const headerRef = useTutorialRef('add_header');
     const saveBtnRef = useTutorialRef('add_save_btn');
+    const accountRef = useTutorialRef('add_account');
+    const activeAccounts = accounts.filter(a => a.isActive);
 
     const currencies: Currency[] = ['Q', 'USD', 'EUR', '£'];
 
@@ -153,10 +158,11 @@ export default function AddScreen({ onAdd, settings, accounts = [] }: Props) {
             type,
             source: "manual",
             currency,
+            ...(accountId ? { accountId, accountSource: "user" as const } : {}),
         };
         onAdd(tx);
         // Reset
-        setAmount(""); setDesc(""); setCategory("other");
+        setAmount(""); setDesc(""); setCategory("other"); setAccountId(null);
         setCurrency(settings.currency || 'Q');
         setDateStr(formatDateOnly(new Date()));
         setShowDatePicker(false);
@@ -377,6 +383,46 @@ export default function AddScreen({ onAdd, settings, accounts = [] }: Props) {
                     </GlassCard>
                 </View>
 
+                {/* CUENTA (opcional) */}
+                <View ref={accountRef} collapsable={false}>
+                    <GlassCard blur={false} style={s.card} contentStyle={s.cardContent}>
+                        <Text style={s.lbl}>CUENTA (OPCIONAL)</Text>
+                        {activeAccounts.length === 0 ? (
+                            <Text style={s.hint}>Crea tus cuentas y tarjetas en Cuentas para elegirlas aquí.</Text>
+                        ) : (
+                            <>
+                                <View style={s.accWrap}>
+                                    <TouchableOpacity
+                                        style={[s.accChip, accountId === null && s.accChipActive]}
+                                        onPress={() => setAccountId(null)}
+                                        accessibilityRole="button"
+                                        accessibilityLabel="Sin cuenta"
+                                        accessibilityState={{ selected: accountId === null }}
+                                    >
+                                        <Text style={[s.accChipTxt, accountId === null && { color: C.textPrimary }]} numberOfLines={1}>Sin cuenta</Text>
+                                    </TouchableOpacity>
+                                    {activeAccounts.map(a => (
+                                        <TouchableOpacity
+                                            key={a.id}
+                                            style={[s.accChip, accountId === a.id && s.accChipActive]}
+                                            onPress={() => setAccountId(a.id)}
+                                            accessibilityRole="button"
+                                            accessibilityLabel={a.name}
+                                            accessibilityState={{ selected: accountId === a.id }}
+                                        >
+                                            <View style={[s.accDot, { backgroundColor: a.color }]} />
+                                            <Text style={[s.accChipTxt, accountId === a.id && { color: C.textPrimary }]} numberOfLines={1}>{a.name}</Text>
+                                        </TouchableOpacity>
+                                    ))}
+                                </View>
+                                <Text style={[s.hint, s.accHint]}>
+                                    {accountHintText(accountId !== null ? activeAccounts.find(a => a.id === accountId) : undefined)}
+                                </Text>
+                            </>
+                        )}
+                    </GlassCard>
+                </View>
+
                 {/* GUARDAR */}
                 <View ref={saveBtnRef} collapsable={false}>
                     <GlassButton
@@ -418,6 +464,12 @@ const s = StyleSheet.create({
     currencyBtn: { flex: 1, paddingVertical: 14, alignItems: "center", borderRadius: 12, borderWidth: 1, borderColor: C.glassInputBorder, backgroundColor: C.glassInput },
     currencyTxt: { color: C.textSub, fontSize: 15, fontWeight: "700" },
     optionActive: { borderColor: C.glassActiveBorder, backgroundColor: C.glassActive },
+    accWrap: { flexDirection: "row", flexWrap: "wrap", gap: 8 },
+    accChip: { flexDirection: "row", alignItems: "center", gap: 6, maxWidth: "100%", paddingHorizontal: 12, paddingVertical: 8, borderRadius: 20, borderWidth: 1, borderColor: C.glassInputBorder, backgroundColor: C.glassInput },
+    accChipActive: { borderColor: C.glassActiveBorder, backgroundColor: C.glassActive },
+    accChipTxt: { color: C.textSub, fontSize: 12, fontWeight: "700", flexShrink: 1 },
+    accDot: { width: 10, height: 10, borderRadius: 5 },
+    accHint: { marginTop: 10, marginBottom: 0 },
     amtRow: { flexDirection: "row", alignItems: "center" },
     cur: { color: C.textSub, fontSize: 24, fontWeight: "600", marginRight: 8 },
     amtInput: { flex: 1, fontSize: 44, fontWeight: "900", height: 80 },

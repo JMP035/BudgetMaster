@@ -129,14 +129,15 @@ Desliza hacia abajo (*pull to refresh*) para recargar todos los datos.
 
 ## 3. Registrar gastos e ingresos
 
-Toca el **botón ➕** de la barra inferior (pantalla «Nueva Transacción»).
+Toca el **botón ➕** de la barra inferior (pantalla «Nueva Transacción», «Anota un gasto o un ingreso»). El teclado no se abre solo: toca el monto para escribirlo.
 
 1. **Tipo** — elige *Gasto* (rojo) o *Ingreso* (verde).
 2. **Moneda** — Q, USD, EUR o £. La app lleva balances separados por moneda.
 3. **Monto** — obligatorio y mayor a 0.
 4. **Descripción** (opcional) — por ejemplo «Almuerzo», «Uber», «Salario».
 5. **Categoría** — 22 categorías de gasto (Comida, Restaurantes, Supermercado, Combustible, Streaming…) o 9 de ingreso (Salario, Freelance…), más las personalizadas. Si ninguna te sirve, toca **+ Nueva categoría** (la última casilla de la lista) y la creas ahí mismo: queda elegida para ese movimiento. Las propias se editan tocándolas en Ajustes → Mis Categorías.
-6. Toca el botón de guardar (dice, por ejemplo, **«Guardar Gasto en Q»**).
+6. **Cuenta (opcional)** — elige de qué cuenta salió o a cuál entró el dinero, o deja «Sin cuenta». Si pagaste con tarjeta, elige la tarjeta: el cargo se suma a su «Ciclo abierto». Solo las cuentas con saldo «Automático» cambian su saldo con el movimiento; en las demás solo queda ordenado. Una línea debajo de los chips te dice qué pasa con la cuenta elegida. Si todavía no tienes cuentas, verás «Crea tus cuentas y tarjetas en Cuentas para elegirlas aquí.». Para un reintegro o crédito que el banco no avisó, anótalo como Ingreso con la tarjeta: resta del ciclo.
+7. Toca el botón de guardar (dice, por ejemplo, **«Guardar Gasto en Q»**).
 
 Al guardar un gasto, la app NO te manda un aviso por cada uno: lo suma a tu **resumen del día** y solo te avisa si cruzas un umbral de tu presupuesto del período o de una categoría, o si es un cargo de tarjeta que complica tu pago (ver [sección 12](#12-notificaciones-y-alertas)).
 
@@ -325,7 +326,7 @@ Botón **«Transferir»** («Transferir entre mis cuentas»; necesitas al menos 
 
 Para compras financiadas con tarjeta (por ejemplo «Laptop — Q6,000 en 12 cuotas de Q500») y para préstamos:
 
-- **Crear**: pestaña Visacuotas → ➕ → tarjeta asociada, nombre de la compra, monto total, cuota mensual (el número de cuotas se calcula solo), cuotas ya pagadas, fecha de inicio y categoría. La moneda de la visacuota es la de la tarjeta elegida (para una visacuota en dólares, usa una tarjeta en USD).
+- **Crear**: pestaña Visacuotas → ➕ → tarjeta asociada, nombre de la compra, monto total, cuota mensual (el número de cuotas se calcula solo), cuotas ya pagadas, fecha de inicio y categoría (se sugiere por el nombre de la compra, por ejemplo «Netflix» → Streaming; si no la reconoce, como «Laptop», queda «Compras»; puedes cambiarla y, una vez que eliges un chip, ya no cambia sola). La moneda de la visacuota es la de la tarjeta elegida (para una visacuota en dólares, usa una tarjeta en USD).
 - Si registras la visacuota con cuotas ya pagadas, la app solo carga las siguientes (no genera cargos del pasado).
 - También puedes elegir **«Sin tarjeta (préstamo)»** con su **día de pago**. La app también las detecta sola desde el SMS de «compra a cuotas» del banco (Android).
 - **Cada cuota se carga como gasto en el corte en que entra, no la compra completa**: en cada corte de la tarjeta la app registra UNA cuota (fechada el día del corte, con la categoría de la visacuota) y tu período solo suma esa cuota. La primera cuota entra en el primer corte desde la fecha de la compra. Si la app estuvo cerrada varios cortes, al abrirla pone al día todas las cuotas de una vez, sin duplicar ninguna.

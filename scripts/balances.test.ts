@@ -11,6 +11,7 @@ import {
   findUnpairedTransfers, movableAccounts, planAssignTransferDestination, planUndoTransferDestination, transferQuestionKey,
 } from '../services/TransferQuestions';
 import { applyTransferPair } from '../services/TransferPairs';
+import { accountHintText } from '../services/AccountHint';
 import { applyCardPaymentMatch, buildCardPaymentTxs } from '../services/CardStatement';
 import { buildRecordFromClassification, classifyBankSms } from '../services/BankSmsParser';
 import { StorageService, calcNetWorthFromAccounts } from '../services/storage';
@@ -323,6 +324,17 @@ const derived = (accounts: Account[], txs: Transaction[], id: string) => withDer
     planUndoTransferDestination(oldOut) === null
     && planUndoTransferDestination({ ...outFixed, transferPairId: 'p1' }) === null
     && planUndoTransferDestination({ ...outFixed, cardPayment: { cardId: 'card', cutKey: 'k' } }) === null);
+}
+
+// ─────────────────────────────────────────────────────────────
+// 8b. Ayuda bajo el selector de cuenta (Agregar y detalle; D1/D2 del informe 2-dic)
+// ─────────────────────────────────────────────────────────────
+{
+  check('ayuda: tarjeta → ciclo de la tarjeta', accountHintText(card()).indexOf('ciclo de la tarjeta') >= 0);
+  check('ayuda: saldo automático', accountHintText(acc('a', { balanceMode: 'auto' })).indexOf('saldo automático: el movimiento lo suma') >= 0);
+  check('ayuda: manual o sin saldo → solo ordena', accountHintText(acc('m', { balanceMode: 'manual' })).indexOf('solo queda ordenado') >= 0
+    && accountHintText(acc('n', { balanceMode: 'none' })).indexOf('solo queda ordenado') >= 0);
+  check('ayuda: sin cuenta', accountHintText(undefined).indexOf('Sin cuenta') === 0);
 }
 
 // ─────────────────────────────────────────────────────────────

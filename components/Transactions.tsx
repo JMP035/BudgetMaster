@@ -5,8 +5,8 @@ import {
 } from "react-native";
 import { Account, CreditInstallment, Currency, FixedExpense, IncomeSource, StorageService, Transaction, UserSettings } from "../services/storage";
 import { matchIncome } from "../services/IncomeSources";
-import { balanceModeOf } from "../services/Balances";
 import { longDateLabel } from "../services/format";
+import { accountHintText } from "../services/AccountHint";
 import { sanitizePayRules, ymd } from "../services/PayCalendar";
 import { storedToLocalDate } from "../services/FixedCycle";
 import { classifyBankSms, maskSmsForDiagnostics } from "../services/BankSmsParser";
@@ -656,13 +656,7 @@ function DetailModal({ tx, settings, smsOn, transactions, accounts, fixedExpense
                         <Text style={m.hint}>El mensaje trae: {hintLabel}</Text>
                     )}
                     <Text style={m.hint}>
-                        {(() => {
-                            const acc = accountId !== null ? accounts.find(a => a.id === accountId) : undefined;
-                            if (!acc) return "Sin cuenta, el movimiento no cambia ningún saldo.";
-                            if (acc.type === "credit") return "Este gasto cuenta en el ciclo de la tarjeta (su «Ciclo abierto» y su estado). Las tarjetas no llevan saldo.";
-                            if (balanceModeOf(acc) === "auto") return "Esta cuenta lleva su saldo automático: el movimiento lo suma o lo resta solo.";
-                            return "Esta cuenta no lleva saldo automático: el movimiento solo queda ordenado en ella.";
-                        })()}
+                        {accountHintText(accountId !== null ? accounts.find(a => a.id === accountId) : undefined)}
                     </Text>
                 </View>
             )}
@@ -1063,7 +1057,7 @@ export default function TransactionsScreen({ transactions, settings, onDelete, o
                 <InstallmentModal
                     accounts={accounts}
                     customCategories={settings.customCategories}
-                    prefill={{ name: convertingTx.description, total: convertingTx.amount.toString(), currency: convertingTx.currency }}
+                    prefill={{ name: convertingTx.description, total: convertingTx.amount.toString(), currency: convertingTx.currency, category: convertingTx.category }}
                     onSave={(item) => { onConvertToInstallment(item, convertingTx.id); setConvertingTx(null); }}
                     onClose={() => setConvertingTx(null)}
                 />

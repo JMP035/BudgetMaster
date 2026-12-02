@@ -10,6 +10,15 @@ import {
 } from "../services/storage";
 import { getAllExpenseCategories } from "../categories";
 import { suggestInstallmentCount } from "../services/InstallmentMath";
+import { categorizeExpense, flatText } from "../services/Categorizer";
+
+/** Categoría sugerida por el nombre de la compra; si no reconoce nada, «Compras». */
+function suggestCategory(name: string): string {
+  const clean = name.trim();
+  if (!clean) return 'shopping';
+  const cat = categorizeExpense(clean, null, flatText(clean));
+  return cat === 'other' ? 'shopping' : cat;
+}
 import { C } from "../theme";
 import { GlassButton } from "./GlassButton";
 import { GlassSheet } from "./GlassSheet";
@@ -23,7 +32,7 @@ interface Props {
   onSave: (i: CreditInstallment) => void;
   onClose: () => void;
   existing?: CreditInstallment;
-  prefill?: { name?: string; total?: string; currency?: Currency };
+  prefill?: { name?: string; total?: string; currency?: Currency; category?: string };
   /** Categorías creadas por el usuario (settings.customCategories): se muestran junto a las predefinidas. */
   customCategories?: CustomCategory[];
 }
@@ -38,7 +47,13 @@ export default function InstallmentModal({ accounts, onSave, onClose, existing, 
   const [total, setTotal] = useState(existing?.totalAmount.toString() || prefill?.total || '');
   const [monthly, setMonthly] = useState(existing?.monthlyPayment.toString() || '');
   const [installments, setInstallments] = useState(existing?.totalInstallments.toString() || '');
-  const [category, setCategory] = useState(existing?.category || 'shopping');
+  // La categoría se sugiere por el nombre hasta que la persona toca un chip (o si ya venía elegida).
+  const prefillCategory = prefill?.category && prefill.category !== 'other' ? prefill.category : undefined;
+  const [category, setCategory] = useState(existing?.category || prefillCategory || suggestCategory(prefill?.name ?? ''));
+  const [categoryTouched, setCategoryTouched] = useState(!!existing || !!prefillCategory);
+  const handleNameChange = (v: string) => {
+    if (!categoryTouched) setCategory(suggestCategory(v));
+  };
   const [notes, setNotes] = useState(existing?.notes || '');
   const [paidInstallments, setPaidInstallments] = useState(existing?.paidInstallments?.toString() || '0');
   const [startDate, setStartDate] = useState(existing?.startDate ? storedDateToDateOnly(existing.startDate) : formatDateOnly(new Date()));
@@ -135,7 +150,7 @@ export default function InstallmentModal({ accounts, onSave, onClose, existing, 
           )}
 
           <Text style={md.lbl}>NOMBRE DE LA COMPRA</Text>
-          <TextInput style={md.input} value={name} onChangeText={ch(setName)} placeholder="Ej: Laptop, Celular, Refrigeradora..." placeholderTextColor={C.textMuted} autoFocus />
+          <TextInput style={md.input} value={name} onChangeText={v => { ch(setName)(v); handleNameChange(v); }} placeholder="Ej: Laptop, Celular, Refrigeradora..." placeholderTextColor={C.textMuted} autoFocus />
 
           <Text style={md.lbl}>MONTO TOTAL</Text>
           <View style={md.amtRow}>
@@ -199,7 +214,7 @@ export default function InstallmentModal({ accounts, onSave, onClose, existing, 
           <ScrollView horizontal showsHorizontalScrollIndicator={false} keyboardShouldPersistTaps="handled" style={{ marginBottom: 16 }}>
             <View style={{ flexDirection: 'row', gap: 8 }}>
               {categories.map(cat => (
-                <TouchableOpacity key={cat.id} style={[md.typeChip, category === cat.id && { borderColor: cat.color, backgroundColor: cat.color + '22' }]} onPress={() => setCategory(cat.id)}>
+                <TouchableOpacity key={cat.id} style={[md.typeChip, category === cat.id && { borderColor: cat.color, backgroundColor: cat.color + '22' }]} onPress={() => { setCategory(cat.id); setCategoryTouched(true); }}>
                   <Ionicons name={cat.icon} size={14} color={category === cat.id ? cat.color : C.textSub} />
                   <Text style={[md.typeChipTxt, category === cat.id && { color: cat.color }]}>{cat.label}</Text>
                 </TouchableOpacity>

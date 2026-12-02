@@ -31,6 +31,12 @@ const ALLOWED_MISSING: Record<string, Record<string, string>> = {
     etiqueta: 'patrón aprobado: «la etiqueta «Automático»» pasa a la viñeta «Automático»: …',
     demás: 'patrón aprobado: «en las demás cuentas» se escribe «en las cuentas que no son «Automático»» (al pasar a viñetas «las demás» pierde su referencia)',
   },
+  tutorial_compra_tarjeta: {
+    para: 'informe 2-dic (D1): Agregar ya trae «Cuenta»; «Para que cuente en la tarjeta, abre el movimiento…» pasa a «Al anotarla, en «Cuenta» elige esa tarjeta (o hazlo después desde el detalle en Movimientos)»',
+    cuente: 'informe 2-dic (D1): misma frase de cc_2, reescrita porque la tarjeta ya se elige al anotar el gasto',
+    abre: 'informe 2-dic (D1): misma frase de cc_2; «abre el movimiento» pasa a «desde el detalle en Movimientos»',
+    movimiento: 'informe 2-dic (D1): misma frase de cc_2; «el movimiento» pasa a «el detalle en Movimientos»',
+  },
 };
 
 function words(text: string): Map<string, number> {
