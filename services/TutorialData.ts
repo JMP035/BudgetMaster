@@ -859,7 +859,7 @@ export const TUTORIALS: Tutorial[] = [
                 id: 'acc_4b', elementId: 'accounts_fab', screen: 'accounts', position: 'top', icon: 'card-outline', padding: 8,
                 title: 'Si es una tarjeta de crédito',
                 lead: 'En las tarjetas de crédito indica el día de corte y el día de pago.',
-                description: '• El día de corte es la fecha de «Saldo al corte» de tu estado de cuenta: ese día todavía entra en el estado y el ciclo nuevo empieza al día siguiente.\n• También puedes elegir la «Cuenta con la que pagas» de la tarjeta: de ahí sale el dinero cuando la pagas.',
+                description: '• El día de corte es la fecha de «Saldo al corte» de tu estado de cuenta: ese día todavía entra en el estado y el ciclo nuevo empieza al día siguiente.\n• Puedes elegir la «Cuenta con la que pagas»: de ahí sale el dinero.\n• «Las cuotas se cargan el día»: solo si tu banco carga las visacuotas otro día (BAC: el 10).',
             },
             {
                 id: 'acc_5', elementId: 'accounts_transfer_btn', screen: 'accounts', position: 'bottom', icon: 'swap-horizontal-outline', padding: 8,
@@ -891,7 +891,7 @@ export const TUTORIALS: Tutorial[] = [
             {
                 id: 'acc_7', elementId: 'accounts_inst_list', screen: 'accounts', position: 'top', icon: 'card-outline', padding: 8,
                 title: 'Seguimiento de cuotas',
-                lead: 'Cada visacuota muestra la cuota mensual, cuántas se cargaron, cuántas faltan, la fecha de la «Próxima cuota» (el corte en que entra) y el mes en que terminas.',
+                lead: 'Cada visacuota muestra la cuota mensual, cuántas se cargaron, cuántas faltan, la fecha de la «Próxima cuota» (el día en que tu banco la carga: el corte, o el día que pusiste en la tarjeta) y el mes en que terminas.',
                 description: 'Cada cuota se carga como gasto en el corte en que entra, no la compra completa.',
                 emptyHint: 'Todavía no tienes visacuotas. Agrega una con el botón +.',
             },

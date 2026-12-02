@@ -154,6 +154,8 @@ export interface Account {
   payFromAccountId?: string;
   /** Tarjeta: montos reales de los últimos estados de cuenta (los últimos 6). */
   statementOverrides?: StatementOverride[];
+  /** Tarjeta: día (1-31) en que el banco carga las cuotas de visacuotas (BAC: el 10). Sin él, el día del corte. */
+  installmentChargeDay?: number;
 }
 
 /** Monto real de un estado de cuenta escrito a mano (por moneda). `cutKey` = fecha del corte 'AAAA-MM-DD'. */

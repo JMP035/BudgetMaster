@@ -23,7 +23,7 @@ import {
   resolveBalanceFields, smsBalanceMismatch, suggestToAmount, transferFromChoices, transferToChoices, validateTransferForm,
 } from "../services/TransferForm";
 import type { SmsJoinPlan } from "../services/TransferForm";
-import { nextInstallmentCut } from "../services/InstallmentSchedule";
+import { nextInstallmentChargeDate } from "../services/InstallmentSchedule";
 import { cardDebtSummary, defaultPayableCutKey, payableStatements, statementFor } from "../services/CardStatement";
 import type { MoneyPair, StatementStatus } from "../services/CardStatement";
 import { formatShortDay } from "../services/BudgetBreakdown";
@@ -142,6 +142,7 @@ export function AccountModal({ onSave, onClose, existing, defaultType, defaultCu
   const [notes, setNotes] = useState(existing?.notes || '');
   const [cutoffDay, setCutoffDay] = useState(existing?.cutoffDay?.toString() || '');
   const [paymentDueDay, setPaymentDueDay] = useState(existing?.paymentDueDay?.toString() || '');
+  const [instChargeDay, setInstChargeDay] = useState(existing?.installmentChargeDay?.toString() || '');
   const [payFromId, setPayFromId] = useState<string | null>(existing?.payFromAccountId ?? null);
   const [error, setError] = useState('');
 
@@ -255,6 +256,16 @@ export function AccountModal({ onSave, onClose, existing, defaultType, defaultCu
           return;
         }
       }
+      // D-7: día en que el banco carga las cuotas (vacío = el día del corte).
+      let parsedChargeDay: number | undefined;
+      if (instChargeDay.trim()) {
+        const n = parseAmount(instChargeDay);
+        parsedChargeDay = isNaN(n) ? NaN : Math.floor(n);
+        if (isNaN(parsedChargeDay) || parsedChargeDay < 1 || parsedChargeDay > 31) {
+          setError('El día en que se cargan las cuotas debe ser un número entre 1 y 31.');
+          return;
+        }
+      }
 
       const account: Account = {
         id: existing?.id || `acc_${Date.now()}`,
@@ -269,6 +280,7 @@ export function AccountModal({ onSave, onClose, existing, defaultType, defaultCu
         creditLimit: existing?.creditLimit,
         cutoffDay: parsedCutoff,
         paymentDueDay: parsedPaymentDue,
+        installmentChargeDay: parsedChargeDay,
         payFromAccountId: payFromId && payFromChoices.some(a => a.id === payFromId) ? payFromId : undefined,
         statementOverrides: existing?.statementOverrides,
         isActive: true,
@@ -447,6 +459,22 @@ export function AccountModal({ onSave, onClose, existing, defaultType, defaultCu
         <Text style={md.hint}>
           Día de corte = la fecha de «Saldo al corte» de tu estado de cuenta (ese día entra en el estado y el ciclo nuevo empieza al día siguiente).
         </Text>
+      )}
+      {type === 'credit' && (
+        <View>
+          <Text style={md.lbl}>LAS CUOTAS SE CARGAN EL DÍA (Opcional)</Text>
+          <TextInput
+            style={md.input}
+            value={instChargeDay}
+            onChangeText={ch(setInstChargeDay)}
+            placeholder={cutoffDay.trim() ? `Vacío = el día del corte (${cutoffDay.trim()})` : 'Vacío = el día del corte'}
+            placeholderTextColor={C.textMuted}
+            keyboardType="number-pad"
+            maxLength={2}
+            accessibilityLabel="Las cuotas se cargan el día"
+          />
+          <Text style={md.hint}>Si tu banco carga las cuotas de visacuotas otro día (BAC: el 10), escríbelo; si no, déjalo vacío.</Text>
+        </View>
       )}
       {type === 'credit' && (!cutoffDay.trim() || !paymentDueDay.trim()) && (
         <InlineNotice
@@ -970,6 +998,14 @@ export default function AccountsScreen({
         const relinked = await StorageService.relinkAllTransactions();
         setTransactions(relinked);
       }
+      // D-7: otro día de cargo de las cuotas → se generan ya los cargos que ahora tocan (los creados no se mueven).
+      if (!isNew && (previous?.installmentChargeDay ?? null) !== (account.installmentChargeDay ?? null)) {
+        const r = await StorageService.syncInstallmentCharges();
+        if (r.changed) {
+          setTransactions(await StorageService.getTransactions());
+          setCreditInstallments(await StorageService.getCreditInstallments());
+        }
+      }
     } catch (e) {
       console.warn('[AccountsScreen] No se pudo guardar la cuenta:', e);
       void dialog.alert({ variant: 'error', title: 'No se pudo guardar', message: 'No se pudo guardar la cuenta. Intenta de nuevo.' });
@@ -1468,7 +1504,8 @@ export default function AccountsScreen({
                 const pct = (item.paidInstallments / item.totalInstallments) * 100;
                 const endDate = parseDateOnly(storedDateToDateOnly(item.startDate)) ?? new Date(item.startDate);
                 endDate.setMonth(endDate.getMonth() + item.totalInstallments);
-                const nextCut = nextInstallmentCut(item, acc, new Date());
+                // Día de cargo de la próxima cuota: el corte o el día que la tarjeta tiene en «Las cuotas se cargan el día».
+                const nextCut = nextInstallmentChargeDate(item, acc, new Date());
 
                 return (
                   <View key={item.id} style={s.cardWrap}>

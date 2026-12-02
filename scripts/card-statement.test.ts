@@ -10,6 +10,8 @@ import {
 } from '../services/CardStatement';
 import { isTransferLike, buildPeriodBreakdown } from '../services/BudgetBreakdown';
 import { applyManualEffects, deriveBalance } from '../services/Balances';
+import { planInstallmentCharges } from '../services/InstallmentSchedule';
+import { isLiveInstallment } from '../services/DebtLoad';
 import { sumByCurrency } from '../services/CardCycle';
 import { planSmsUndo } from '../services/SmsUndoPlan';
 import type { Account, CreditInstallment, SmsBatchRecord, Transaction } from '../services/storage';
@@ -424,6 +426,43 @@ const NOW = d(2026, 11, 12);
   check('deshacer: la salida vuelve a su tipo y categoría', un.restored.length === 1 && back.type === 'expense' && back.category === 'transfer'
     && !back.transferPrev && !back.fromAccountId && !back.linkedCardPaymentId);
   check('deshacer: sin vínculo no cambia nada', planUnlinkOutflowsOf(afterDelete, 'otro').txs === afterDelete);
+}
+
+// ─────────────────────────────────────────────────────────────
+// D-7: cuotas que se cargan otro día (corte 9, cargo 10)
+// ─────────────────────────────────────────────────────────────
+{
+  const bacCard = card('cb', { cutoffDay: 9, paymentDueDay: 2, installmentChargeDay: 10 });
+  const v = inst('v7', { accountId: 'cb' });
+  const now = d(2026, 10, 12);
+  const plan = planInstallmentCharges([v], [bacCard], [], [], now);
+  const dates = plan.toAdd.map(t => `${t.installmentNo}:${ymd(new Date(t.date))}`).join(',');
+  check('D-7 (d): cargos con la fecha nueva (1 en su corte, 2 y 3 el día 10)', dates === '1:2026-09-09,2:2026-09-10,3:2026-10-10', dates);
+  const nov = statementFor(bacCard, plan.toAdd, [v], now, d(2026, 11, 9));
+  check('D-7 (d): el estado del 9 nov incluye la cuota 3 una sola vez', nov.estimated.Q === 500, String(nov.estimated.Q));
+  const oct = statementFor(bacCard, plan.toAdd, [v], now, d(2026, 10, 9));
+  check('D-7 (d): el estado del 9 oct tiene solo la cuota 2', oct.estimated.Q === 500, String(oct.estimated.Q));
+  check('D-7 (d): la cuota 3 ya está en el ciclo abierto', statementFor(bacCard, plan.toAdd, [v], now).open.Q === 500);
+
+  // Cambiar el día con cuotas ya cargadas: los cargos viejos no se mueven y sigue habiendo una cuota por estado.
+  const plainCard = card('cb', { cutoffDay: 9, paymentDueDay: 2 });
+  const old = planInstallmentCharges([v], [plainCard], [], [], d(2026, 10, 9)).toAdd; // 9 sep y 9 oct
+  const more = planInstallmentCharges([v], [bacCard], old, [], now).toAdd;
+  check('D-7 (d): al cambiar el día solo se crea la cuota 3 (10 oct)', more.length === 1 && more[0].installmentNo === 3 && ymd(new Date(more[0].date)) === '2026-10-10');
+  const all = [...old, ...more];
+  check('D-7 (d): una cuota por estado (9 oct y 9 nov)', statementFor(bacCard, all, [v], now, d(2026, 10, 9)).estimated.Q === 500
+    && statementFor(bacCard, all, [v], now, d(2026, 11, 9)).estimated.Q === 500);
+
+  // (f) las cuotas por venir bajan una al cargarse (el día 10, no el 9)
+  const on9 = planInstallmentCharges([v], [bacCard], [], [], d(2026, 10, 9)).updates[0] ?? v;
+  const on10 = planInstallmentCharges([v], [bacCard], [], [], d(2026, 10, 10)).updates[0] ?? v;
+  const fut9 = cardDebtSummary(bacCard, [], [on9], d(2026, 10, 9)).futureInstallments.Q;
+  const fut10 = cardDebtSummary(bacCard, [], [on10], d(2026, 10, 10)).futureInstallments.Q;
+  check('D-7 (f): cuotas por venir 5000 el 9 y 4500 el 10', fut9 === 5000 && fut10 === 4500, `${fut9}/${fut10}`);
+  const short = inst('v3', { accountId: 'cb', totalInstallments: 3, totalAmount: 1500 });
+  const s9 = planInstallmentCharges([short], [bacCard], [], [], d(2026, 10, 9)).updates[0] ?? short;
+  const s10 = planInstallmentCharges([short], [bacCard], [], [], d(2026, 10, 10)).updates[0] ?? short;
+  check('D-7 (f): DebtLoad deja de contar la visacuota al cargarse su última cuota el día 10', isLiveInstallment(s9) && !isLiveInstallment(s10));
 }
 
 // ─────────────────────────────────────────────────────────────

@@ -4,6 +4,10 @@
 // la cuota n carga un gasto fechado el día del n-ésimo corte, empezando por el primer corte >= la
 // fecha de inicio. Un préstamo sin tarjeta cae el `dueDay` (o el día de la fecha de inicio) de cada mes.
 // Los cargos tienen id estable `inst_<instId>_<n>`: la sincronización es idempotente.
+//
+// D-7: si la tarjeta tiene `installmentChargeDay` (p. ej. BAC carga las cuotas el 10 con corte el 9), la cuota n se
+// carga ese día dentro del ciclo de su corte (cycleRange): sigue en el MISMO estado, solo aparece antes en el
+// «Ciclo abierto». Sin el dato todo es igual que antes (el día del corte). Los cargos ya creados NO se mueven.
 import type { Account, CreditInstallment, Transaction } from './storage';
 import { storedToLocalDate } from './FixedCycle';
 import { cutDate, cycleRange, dayNum, effectiveCutoffDay } from './CardCycle';
@@ -54,14 +58,38 @@ export function nextDueAfter(day: number, now: Date): Date {
   return dayNum(thisMonth) > dayNum(now) ? thisMonth : cutDate(d, now.getFullYear(), now.getMonth() + 1);
 }
 
-/** Cuántos cortes de la visacuota ya se cumplieron (corte <= hoy), sin pasar del total de cuotas. */
+/**
+ * Día (12:00 local) en que se CARGA la cuota n: sin tarjeta, o sin `installmentChargeDay` válido en la tarjeta, es el
+ * corte (cutForInstallment). Con el dato, la PRIMERA fecha con ese día del mes (recortado al largo del mes) dentro de
+ * cycleRange(card, corte n) y no antes de la fecha de inicio de la compra; si ninguna cae dentro (meses cortos, o la
+ * primera cuota de una compra hecha después de ese día), el corte. Así la cuota siempre queda en el mismo estado.
+ * null si la fecha de inicio no es válida.
+ */
+export function chargeDateForInstallment(inst: CreditInstallment, card: Account | undefined, n: number): Date | null {
+  const cut = cutForInstallment(inst, card, n);
+  if (!cut || !card) return cut;
+  const day = validDay(card.installmentChargeDay);
+  if (day === null) return cut;
+  const range = cycleRange(card, cut);
+  const start = storedToLocalDate(inst.startDate);
+  const lo = Math.max(dayNum(range.from), start ? dayNum(start) : -Infinity);
+  const hi = dayNum(range.to);
+  for (let k = 0; k <= 1; k++) {
+    const cand = cutDate(day, range.from.getFullYear(), range.from.getMonth() + k);
+    const cn = dayNum(cand);
+    if (cn >= lo && cn <= hi) return cand;
+  }
+  return cut;
+}
+
+/** Cuántas cuotas de la visacuota ya se cargaron (su día de cargo <= hoy), sin pasar del total de cuotas. */
 export function chargedCount(inst: CreditInstallment, card: Account | undefined, now: Date): number {
   const total = totalOf(inst);
   const today = dayNum(now);
   let count = 0;
   for (let n = 1; n <= total; n++) {
-    const cut = cutForInstallment(inst, card, n);
-    if (!cut || dayNum(cut) > today) break;
+    const at = chargeDateForInstallment(inst, card, n);
+    if (!at || dayNum(at) > today) break;
     count = n;
   }
   return count;
@@ -71,6 +99,12 @@ export function chargedCount(inst: CreditInstallment, card: Account | undefined,
 export function nextInstallmentCut(inst: CreditInstallment, card: Account | undefined, now: Date): Date | null {
   const n = chargedCount(inst, card, now) + 1;
   return n <= totalOf(inst) ? cutForInstallment(inst, card, n) : null;
+}
+
+/** Día de cargo de la próxima cuota (la que aún no se carga); sin `installmentChargeDay`, el corte. null si no quedan. */
+export function nextInstallmentChargeDate(inst: CreditInstallment, card: Account | undefined, now: Date): Date | null {
+  const n = chargedCount(inst, card, now) + 1;
+  return n <= totalOf(inst) ? chargeDateForInstallment(inst, card, n) : null;
 }
 
 export interface InstallmentChargePlan {
@@ -84,7 +118,8 @@ export interface InstallmentChargePlan {
 
 /**
  * Plan (sin escribir nada) de los cargos que faltan. Para cada visacuota activa y con `trackSince`:
- * - por cada corte cumplido y posterior (o igual) a `trackSince` genera el gasto de la cuota, salvo que ya
+ * - por cada cuota ya cargada (su día de cargo <= hoy) cuyo CORTE es posterior (o igual) a `trackSince` genera el
+ *   gasto de la cuota, fechado su día de cargo (chargeDateForInstallment; sin dato en la tarjeta, el corte), salvo que ya
  *   exista (mismo id o mismo installmentId+installmentNo) o su id esté en `dismissed`;
  * - si ya hay un SMS de gasto de la misma tarjeta, mismo monto (±0.01) y fecha dentro del ciclo de ese corte,
  *   ese SMS es el cargo: se le marca la cuota en vez de crear otro movimiento;
@@ -164,12 +199,13 @@ export function planInstallmentCharges(
         }
       }
 
+      const chargeAt = chargeDateForInstallment(inst, card, n) ?? cut;
       const charge: Transaction = {
         id,
         amount: inst.monthlyPayment,
         description: `Cuota ${n}/${inst.totalInstallments} · ${inst.name}`,
         category: inst.category,
-        date: cut.toISOString(),
+        date: chargeAt.toISOString(),
         type: 'expense',
         source: 'manual',
         currency: inst.currency,
