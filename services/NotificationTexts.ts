@@ -5,7 +5,7 @@ import type { CategoryBudget, FixedExpense, Transaction, UserSettings } from './
 import { storedToLocalDate } from './FixedCycle';
 import type { DebtLoad } from './DebtLoad';
 import { periodBudgetLimit, periodCategoryLimit } from './PeriodBudget';
-import { formatMoney } from './format';
+import { formatMoney, greetingFor, plural } from './format';
 
 /** Período (inicio y fin inclusive; `nextStart` = inicio del siguiente si se conoce). */
 export interface PeriodRange { start: Date; end: Date; nextStart?: Date; }
@@ -237,21 +237,21 @@ export function buildWeeklySummaryBodyText(snap: PeriodSnapshot, now: Date): str
     );
   }
   parts.push(snap.daysToPay === null
-    ? `Al período le quedan ${snap.daysLeft} día(s).`
-    : `Próximo ingreso en ${snap.daysToPay} día(s).`);
-  if (snap.unpaidFixedCount) parts.push(`${snap.unpaidFixedCount} gasto(s) fijo(s) pendiente(s).`);
-  if (snap.catAlerts) parts.push(`${snap.catAlerts} categoría(s) al 80% o más.`);
+    ? `Al período le quedan ${plural(snap.daysLeft, 'día', 'días')}.`
+    : `Próximo ingreso en ${plural(snap.daysToPay, 'día', 'días')}.`);
+  if (snap.unpaidFixedCount) parts.push(`${plural(snap.unpaidFixedCount, 'gasto fijo pendiente', 'gastos fijos pendientes')}.`);
+  if (snap.catAlerts) parts.push(`${plural(snap.catAlerts, 'categoría', 'categorías')} al 80% o más.`);
   return parts.join(' ');
 }
 
 /** Briefing del Dashboard sin IA: período de pago actual, según lo registrado. */
-export function buildBriefingFallbackText(userName: string, snap: PeriodSnapshot, quote: string): string {
+export function buildBriefingFallbackText(userName: string, snap: PeriodSnapshot, quote: string, now: Date = new Date()): string {
   const parts: string[] = [];
-  parts.push(`Buenos días, ${userName}. Llevas el ${snap.pct}% de tu presupuesto de este período (${snap.label}), según lo registrado.`);
+  parts.push(`${greetingFor(now)}, ${userName}. Llevas el ${snap.pct}% de tu presupuesto de este período (${snap.label}), según lo registrado.`);
   if (snap.remaining > 0) parts.push(`Te quedan ${fmtQ(snap.remaining)} para ${snap.daysLeft} días.`);
   else parts.push(`Has superado tu presupuesto en ${fmtQ(Math.abs(snap.remaining))}.`);
-  if (snap.unpaidFixedCount > 0) parts.push(`Tienes ${snap.unpaidFixedCount} gasto(s) fijo(s) pendiente(s) en este período.`);
-  if (snap.catAlerts > 0) parts.push(`${snap.catAlerts} categoría(s) cerca del límite.`);
+  if (snap.unpaidFixedCount > 0) parts.push(`Tienes ${plural(snap.unpaidFixedCount, 'gasto fijo pendiente', 'gastos fijos pendientes')} en este período.`);
+  if (snap.catAlerts > 0) parts.push(`${plural(snap.catAlerts, 'categoría', 'categorías')} cerca del límite.`);
   parts.push(quote);
   return parts.join(' ');
 }
@@ -263,7 +263,7 @@ export function buildDailySummaryBody(snap: PeriodSnapshot, spentTodayQ: number)
   if (snap.hasBudget) {
     parts.push(
       snap.remaining >= 0
-        ? `En tu período llevas ${fmtQ(snap.spentQ)} de ${fmtQ(snap.budgetLimit)} (${snap.pct}%): te quedan ${fmtQ(snap.remaining)} para ${snap.daysLeft} día(s).`
+        ? `En tu período llevas ${fmtQ(snap.spentQ)} de ${fmtQ(snap.budgetLimit)} (${snap.pct}%): te quedan ${fmtQ(snap.remaining)} para ${plural(snap.daysLeft, 'día', 'días')}.`
         : `Superaste tu presupuesto del período por ${fmtQ(Math.abs(snap.remaining))}.`,
     );
   } else {

@@ -197,10 +197,13 @@ check('snapshot: gastado 1150 y 19% del presupuesto', snap.spentQ === 1150 && sn
 check('snapshot: días del período 31 y transcurridos 23', snap.daysTotal === 31 && snap.daysPassed === 23, `${snap.daysTotal} ${snap.daysPassed}`);
 check('snapshot: categoría food 150/200... (100 + 50) al 75%', snap.catRows[0].spent === 150 && snap.catRows[0].pct === 75 && snap.catAlerts === 0, JSON.stringify(snap.catRows));
 const body = buildWeeklySummaryBodyText(snap, NOW);
-check('semanal (puro): usa el período', body.indexOf('27/10 – 26/11') >= 0 && body.indexOf('Q1,150.00') >= 0 && body.indexOf('Te quedan Q4,850.00') >= 0 && body.indexOf('Próximo ingreso en 9 día(s)') >= 0, body);
-const brief = buildBriefingFallbackText('Ana', snap, 'Frase.');
+check('semanal (puro): usa el período', body.indexOf('27/10 – 26/11') >= 0 && body.indexOf('Q1,150.00') >= 0 && body.indexOf('Te quedan Q4,850.00') >= 0 && body.indexOf('Próximo ingreso en 9 días.') >= 0, body);
+const brief = buildBriefingFallbackText('Ana', snap, 'Frase.', new Date(2026, 10, 19, 9, 0));
 check('briefing (puro): período y «según lo registrado»', brief.indexOf('Buenos días, Ana') === 0 && brief.indexOf('27/10 – 26/11') >= 0 && brief.indexOf('según lo registrado') >= 0 && brief.indexOf('19%') >= 0 && brief.indexOf('Frase.') >= 0, brief);
 check('briefing (puro): no dice "mensual"', brief.indexOf('mensual') < 0);
+const briefNight = buildBriefingFallbackText('Ana', snap, 'Frase.', new Date(2026, 10, 19, 21, 54));
+check('briefing (puro): a las 21:54 dice «Buenas noches»', briefNight.indexOf('Buenas noches, Ana') === 0, briefNight);
+check('briefing (puro): sin «(s)»', brief.indexOf('(s)') < 0 && body.indexOf('(s)') < 0, brief + ' | ' + body);
 const noDebt = monthlyDebtLoad({ installments: [], settings: { monthlyIncome: 8000, exchangeRate: 7.5, activeDebts: 0 }, sources: [], txs: [] });
 const someDebt = monthlyDebtLoad({
   installments: [{ id: 'c1', accountId: '', name: 'Prést', totalAmount: 24000, monthlyPayment: 2000, totalInstallments: 12, paidInstallments: 0, startDate: '2026-10-01T12:00:00.000Z', currency: 'Q', category: 'other', isActive: true }],

@@ -655,7 +655,7 @@ Con el ciclo en **Irregular**:
 1. Presupuesto → Gastos fijos. Esperado: el resumen superior muestra «—» bajo «PRÓX. PAGO» (no «0d» en rojo).
 2. Estadísticas, primera tarjeta (flujo de caja proyectado). Esperado: termina en «Días que le quedan al período: N.» (no «Días hasta próximo ingreso: 0»).
 3. Con el ciclo en Mensual, las mismas pantallas muestran «Nd» y «Días hasta próximo ingreso: N».
-4. Notificaciones (si puedes forzar el resumen semanal o el resumen del día): con irregular dicen «Al período le quedan N día(s).» o «te quedan Q… para N día(s)», nunca «Próximo ingreso en 0 día(s)».
+4. Notificaciones (si puedes forzar el resumen semanal o el resumen del día): con irregular dicen «Al período le quedan N días.» (o «1 día») o «te quedan Q… para N días», nunca «Próximo ingreso en 0 días».
 
 **T-94 — Patrimonio total: con y sin cuentas que llevan saldo**
 Anota tu patrimonio actual antes de empezar y al final restaura tus datos.

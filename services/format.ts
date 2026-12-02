@@ -30,3 +30,16 @@ export function formatMoney(
     }
     return `${sign}${CURRENCY_DISPLAY[currency] ?? currency} ${formatNumber(r, decimals)}`;
 }
+
+/** «1 día» / «3 días»: el sustantivo en singular solo con exactamente 1. */
+export function plural(n: number, one: string, many: string): string {
+    return `${n} ${n === 1 ? one : many}`;
+}
+
+/** Saludo según la hora local: antes de 12 «Buenos días», antes de 19 «Buenas tardes», después «Buenas noches». */
+export function greetingFor(d: Date): string {
+    const h = d.getHours();
+    if (h < 12) return "Buenos días";
+    if (h < 19) return "Buenas tardes";
+    return "Buenas noches";
+}

@@ -27,7 +27,7 @@ import { HelpButton } from "./HelpButton";
 import { GlassCard, GlassBackground } from "./GlassCard";
 import GradientText from "./GradientText";
 import Money from "./Money";
-import { formatMoney } from "../services/format";
+import { formatMoney, plural } from "../services/format";
 import { fixedCycleConfig, fixedDueInfo } from "../services/FixedCycle";
 import { isSmsFeatureOn } from "../services/features";
 import { GlassDialog } from "./GlassDialog";
@@ -93,7 +93,9 @@ function AnimBar({ pct, color }: { pct: number; color: string }) {
 // BUDGET RING
 // ─────────────────────────────────────────────────────────────
 export function BudgetRing({ spent, limit, currency }: { spent: number; limit: number; currency: string }) {
-    const pct = limit > 0 ? Math.min(spent / limit, 1) : 0;
+    // ratio = lo gastado frente al presupuesto (puede pasar de 1); pct solo dibuja el anillo, que se llena hasta 100 %.
+    const ratio = limit > 0 ? spent / limit : 0;
+    const pct = Math.min(ratio, 1);
     const ringColor = spent > limit ? C.danger : pct > 0.8 ? C.warning : C.primaryLight;
     return (
         <View style={{ alignItems: "center" }}>
@@ -108,7 +110,7 @@ export function BudgetRing({ spent, limit, currency }: { spent: number; limit: n
                     transform: [{ rotate: "-90deg" }],
                 }} />
                 <View style={{ alignItems: "center" }}>
-                    <Text style={{ color: ringColor, fontSize: 24, fontWeight: "900" }}>{Math.round(pct * 100)}%</Text>
+                    <Text style={{ color: ringColor, fontSize: 24, fontWeight: "900" }}>{Math.round(ratio * 100)}%</Text>
                     <Text style={{ color: C.textSub, fontSize: 10, marginTop: 2, letterSpacing: 1 }}>USADO</Text>
                 </View>
             </View>
@@ -374,14 +376,14 @@ function FixedExpensesWidget({ fixedExpenses, settings, onPress }: {
             {overdue.length > 0 && (
                 <View style={s.overdueRow}>
                     <Ionicons name="warning-outline" size={13} color={C.danger} />
-                    <Text style={s.overdueTxt}>{overdue.length} gasto(s) vencido(s) sin pagar</Text>
+                    <Text style={s.overdueTxt}>{plural(overdue.length, "gasto vencido", "gastos vencidos")} sin pagar</Text>
                 </View>
             )}
             {pending.slice(0, 2).map(({ e, due }) => (
                 <View key={e.id} style={s.widgetItem}>
                     <Ionicons name="ellipse-outline" size={12} color={C.textMuted} style={{ marginRight: 8 }} />
                     <Text style={s.widgetItemTxt} numberOfLines={1}>{e.name}</Text>
-                    <Money amount={e.amount} currency={e.currency} size="sm" tone="neutral" decimals={0} align="right" containerStyle={[s.moneyRowEnd, { marginRight: 8 }]} />
+                    <Money amount={e.amount} currency={e.currency} size="sm" tone="neutral" decimals={Number.isInteger(e.amount) ? 0 : 2} align="right" containerStyle={[s.moneyRowEnd, { marginRight: 8 }]} />
                     <Text style={s.widgetItemDay}>vence {formatShortDay(due)}</Text>
                 </View>
             ))}

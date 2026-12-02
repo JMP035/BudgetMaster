@@ -28,7 +28,7 @@ import { InlineNotice } from "./InlineNotice";
 import SmsPendingSheet from "./SmsPendingSheet";
 import Money from "./Money";
 import { ScreenHeader } from "./ScreenHeader";
-import { SignMode, formatMoney } from "../services/format";
+import { SignMode, formatMoney, plural } from "../services/format";
 
 // ─────────────────────────────────────────────────────────────
 // BARRA ANIMADA
@@ -487,8 +487,11 @@ export default function StatsScreen({
             s + base.filter(t => t.type === "expense" && (t.currency === "Q" || !t.currency) &&
                 new Date(t.date).getMonth() === mo.month && new Date(t.date).getFullYear() === mo.year
             ).reduce((ss, t) => ss + t.amount, 0), 0);
-        return Math.max(cumInc - cumExp + (settings.externalSavings || 0), 0);
+        // Puede ser negativo: no se recorta a 0 (A3 del informe 2-dic).
+        return cumInc - cumExp + (settings.externalSavings || 0);
     });
+
+    const lastAccumulated = netWorthByMonth[netWorthByMonth.length - 1] ?? 0;
 
     const avgDaily = dailyRate;
     // Presupuesto del período (el mensual repartido según el ciclo) ÷ días del período.
@@ -786,8 +789,8 @@ export default function StatsScreen({
             </StatCard>
 
             {/* STAT 3 — Ahorro acumulado (flujo de transacciones, no saldo de cuentas) */}
-            <StatCard tutRef={accumulatedRef} icon="diamond-outline" title="Ahorro Acumulado" value="" money={{ amount: netWorthByMonth[netWorthByMonth.length - 1] || 0, decimals: 0 }} color={C.primaryLight}
-                subtitle="Ingresos menos gastos registrados en Q, acumulado en los últimos 6 meses. No es el saldo de tus cuentas (eso lo ves en Cuentas y en el Dashboard) — es tu tendencia de ahorro según lo que fuiste registrando."
+            <StatCard tutRef={accumulatedRef} icon="diamond-outline" title="Ahorro Acumulado" value="" money={{ amount: lastAccumulated, decimals: 0 }} color={lastAccumulated >= 0 ? C.primaryLight : C.danger}
+                subtitle="Ingresos menos gastos registrados en Q, acumulado en los últimos 6 meses. No es el saldo de tus cuentas (eso lo ves en Cuentas y en el Dashboard) — es tu tendencia de ahorro según lo que fuiste registrando. Puede ser negativo: ingresos menos gastos registrados, más tus ahorros externos."
             >
                 <View style={{ marginTop: 12 }}>
                     <VertBars data={netWorthByMonth} color={C.primaryLight} labels={last6Months.map(m => m.label)} />
@@ -796,14 +799,16 @@ export default function StatsScreen({
 
             {/* STAT 4 — Gasto promedio diario */}
             <StatCard tutRef={dailyRef} icon="today-outline" title="Gasto Promedio Diario" value="" money={{ amount: avgDaily, suffix: "/día" }} color={dailyPct > 100 ? C.danger : dailyPct > 80 ? C.warning : C.accent}
-                subtitle={`Tu presupuesto diario ideal es ${formatMoney(avgDailyBudget, "Q", { decimals: 2, sign: "never" })}/día. Vas al ${Math.round(dailyPct)}% de ese límite.`}
+                subtitle={`Tu presupuesto diario ideal es ${formatMoney(avgDailyBudget, "Q", { decimals: 2, sign: "never" })}/día y gastas en promedio ${formatMoney(avgDaily, "Q", { decimals: 2, sign: "never" })}/día: vas al ${Math.round(dailyPct)} % de ese ritmo.${period === "current" && periodBudgetLimit(settings) > 0 ? ` En total llevas el ${Math.round((totalExp / periodBudgetLimit(settings)) * 100)} % del presupuesto del período.` : ""}`}
             >
                 <AnimBar pct={dailyPct} color={dailyPct > 100 ? C.danger : dailyPct > 80 ? C.warning : C.accent} />
             </StatCard>
 
             {/* STAT 5 — Días sin gastar */}
             <StatCard tutRef={noSpendRef} icon="shield-checkmark-outline" title="Días Sin Gastar" value={`${daysWithoutExpense} días`} color={daysWithoutExpense >= 3 ? C.income : C.textSub}
-                subtitle={`De ${daysElapsed} días del período, gastaste en ${daysWithExpense}.`}
+                subtitle={period === "current"
+                    ? `Van ${plural(daysElapsed, "día", "días")} de los ${fp.daysTotal} del período; gastaste en ${plural(daysWithExpense, "día", "días")}.`
+                    : `De ${plural(daysElapsed, "día", "días")}, gastaste en ${plural(daysWithExpense, "día", "días")}.`}
             />
 
             {/* STAT 6 — Desglose por banco */}

@@ -688,12 +688,12 @@ export const TUTORIALS: Tutorial[] = [
                 id: 'stats_6', elementId: 'stats_accumulated', screen: 'stats', position: 'top', icon: 'diamond-outline', padding: 8,
                 title: 'Ahorro acumulado',
                 lead: 'Ingresos menos gastos registrados, acumulados mes a mes, más tus ahorros externos.',
-                description: 'No es el saldo de tus cuentas: es la tendencia de lo que vas registrando.',
+                description: 'No es el saldo de tus cuentas: es la tendencia de lo que vas registrando. Puede ser negativo si registras más gastos que ingresos.',
             },
             {
                 id: 'stats_7', elementId: 'stats_daily', screen: 'stats', position: 'top', icon: 'today-outline', padding: 8,
                 title: 'Gasto promedio diario',
-                description: 'Cuánto gastas por día en promedio frente a tu presupuesto diario ideal (presupuesto del período ÷ días del período; si cobras por quincena o semana, el mensual de Ajustes ya viene repartido).\n\nPor encima de 100% vas más rápido de lo planificado.',
+                description: 'Cuánto gastas por día en promedio frente a tu presupuesto diario ideal (presupuesto del período ÷ días del período; si cobras por quincena o semana, el mensual de Ajustes ya viene repartido).\n\nPor encima de 100% vas más rápido de lo planificado.\n\nEl porcentaje del anillo del Inicio mide el total del período; aquí se mide el ritmo por día, por eso pueden ser distintos.',
             },
             {
                 id: 'stats_8', elementId: 'stats_nospend', screen: 'stats', position: 'top', icon: 'shield-checkmark-outline', padding: 8,

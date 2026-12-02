@@ -6,6 +6,8 @@ import {
     getDaysUntilNextPayment, parseAmount, parseDateOnly, storedDateToDateOnly,
 } from './storage';
 import { isBalanceTracked } from './Balances';
+import { greetingFor, plural } from './format';
+import { incomeQOf, spentQOf, txsInPeriod } from './NotificationTexts';
 import { periodBudgetLimit, periodCategoryLimit } from './PeriodBudget';
 import { categoryLabelOf, EXPENSE_CATEGORIES } from '../categories';
 import { QuoteTone, randomQuote, dailyQuote } from './FinancialQuotes';
@@ -155,6 +157,8 @@ export interface LocalMetrics {
     fixedPendingList: FixedExpense[];
     fixedTotalQ: number;
     fixedPendingQ: number;
+    /** Algún fijo pendiente está en otra moneda (va convertido a Q en fixedPendingQ). */
+    fixedPendingHasUSD: boolean;
     installTotal: number;
     /** Carga de deuda mensual real (cuotas de visacuotas y préstamos activos) frente al ingreso; ver DebtLoad. */
     debt: DebtLoad;
@@ -192,9 +196,10 @@ export function computeLocalMetrics(
 
     const isQ = (t: Transaction) => t.currency === 'Q' || !t.currency;
 
-    const periodTx = transactions.filter(t => { const d = new Date(t.date); return d >= fp.start && d <= fp.end; });
-    const expenseQ = periodTx.filter(t => t.type === 'expense' && isQ(t)).reduce((s, t) => s + t.amount, 0);
-    const incomeQ = periodTx.filter(t => t.type === 'income' && isQ(t)).reduce((s, t) => s + t.amount, 0);
+    // Mismo filtro y suma que Inicio, los avisos y el widget (txsInPeriod + spentQOf/incomeQOf).
+    const periodTx = txsInPeriod(transactions, fp.start, fp.end);
+    const expenseQ = spentQOf(periodTx);
+    const incomeQ = incomeQOf(periodTx);
     const net = incomeQ - expenseQ;
 
     // El presupuesto es mensual: se compara contra el del período (quincena o semana si cobra así).
@@ -245,6 +250,7 @@ export function computeLocalMetrics(
         .map(x => x.f);
     const fixedTotalQ = fixedActive.reduce((s, f) => s + convertAmount(f.amount, f.currency, 'Q', settings.exchangeRate), 0);
     const fixedPendingQ = fixedPendingList.reduce((s, f) => s + convertAmount(f.amount, f.currency, 'Q', settings.exchangeRate), 0);
+    const fixedPendingHasUSD = fixedPendingList.some(f => f.currency !== 'Q');
 
     // «Cuota viva» = activa y con cuotas por cargar (misma definición que DebtLoad): una cuota pausada o terminada no cuenta.
     const activeInstallments = creditInstallments.filter(isLiveInstallment);
@@ -288,7 +294,7 @@ export function computeLocalMetrics(
         fp, now, daysLeft, nextPayDate, periodTx, expenseQ, incomeQ, net,
         hasBudget, remaining, pct, daysLeftInPeriod, dailyRate, projected,
         prevExpQ, prevIncomeQ, prevSamePointExpQ, catTotals, prevCatSamePoint,
-        fixedActive, fixedPendingList, fixedTotalQ, fixedPendingQ,
+        fixedActive, fixedPendingList, fixedTotalQ, fixedPendingQ, fixedPendingHasUSD,
         installTotal, debt, installmentsPendingQ, activeInstallments, totalBalance,
         activeAccounts: activeAccountsAll, activeGoals, completedGoalsCount,
         budgetLimit, budgetAlerts, tone, hasAnyData, settings,
@@ -298,6 +304,9 @@ export function computeLocalMetrics(
 // ─────────────────────────────────────────────────────────────
 // 4e. FRASES DE ESTADO REUTILIZABLES (privadas)
 // ─────────────────────────────────────────────────────────────
+/** A4: lo pendiente en gastos fijos incluye los de dólares convertidos a Q (Presupuesto los muestra aparte). */
+const FIXED_USD_NOTE = ' (incluye los fijos en dólares, convertidos a Q)';
+
 function budgetLine(m: LocalMetrics): string {
     if (!m.hasBudget) {
         return `Todavía no definiste un presupuesto; llevas ${fmtQ(m.expenseQ)} gastados en ${m.fp.label}.`;
@@ -536,7 +545,7 @@ export function getLocalResponse(
                 parts.push(`Tu límite ahí es ${fmtQ(catLimit)} en este período (${pctB}%), te quedan ${fmtQ(catLimit - amount)}.`);
             }
 
-            parts.push(`Tienes ${catTx.length} transacción(es) registrada(s)${biggest ? `; la mayor fue "${biggest.description}" por ${fmtQ(biggest.amount)}` : ''}.`);
+            parts.push(`Tienes ${plural(catTx.length, 'transacción registrada', 'transacciones registradas')}${biggest ? `; la mayor fue "${biggest.description}" por ${fmtQ(biggest.amount)}` : ''}.`);
 
             const variants5 = [
                 () => parts.join(' '),
@@ -570,7 +579,7 @@ export function getLocalResponse(
                 if (daysLeftGoal > 0 && falta > 0) {
                     const monthlyNeeded = falta / Math.max(daysLeftGoal / 30, 1);
                     const compareBase = m.settings.monthlySavingsGoal > 0 ? m.settings.monthlySavingsGoal : m.net;
-                    text += ` Te quedan ${daysLeftGoal} día(s); necesitas aportar ≈${fmtMoney(monthlyNeeded, g.currency)}/mes${compareBase > 0 ? ` (tu aporte de referencia actual es ${fmtQ(compareBase)}/mes)` : ''}.`;
+                    text += ` Te quedan ${plural(daysLeftGoal, 'día', 'días')}; necesitas aportar ≈${fmtMoney(monthlyNeeded, g.currency)}/mes${compareBase > 0 ? ` (tu aporte de referencia actual es ${fmtQ(compareBase)}/mes)` : ''}.`;
                 } else if (daysLeftGoal <= 0 && falta > 0) {
                     text += ` La fecha límite ya pasó; te conviene ajustarla.`;
                 }
@@ -584,15 +593,15 @@ export function getLocalResponse(
             if (amount !== null && amount > 0) {
                 const lines: string[] = [];
                 if (m.settings.monthlySavingsGoal > 0) {
-                    lines.push(`A tu meta mensual actual (${fmtQ(m.settings.monthlySavingsGoal)}/mes), te tomaría ≈${Math.ceil(amount / m.settings.monthlySavingsGoal)} mes(es).`);
+                    lines.push(`A tu meta mensual actual (${fmtQ(m.settings.monthlySavingsGoal)}/mes), te tomaría ≈${plural(Math.ceil(amount / m.settings.monthlySavingsGoal), 'mes', 'meses')}.`);
                 }
                 if (m.net > 0) {
-                    lines.push(`A tu ritmo de ahorro neto actual (${fmtQ(m.net)} este período), te tomaría ≈${Math.ceil(amount / m.net)} período(s) similares.`);
+                    lines.push(`A tu ritmo de ahorro neto actual (${fmtQ(m.net)} este período), te tomaría ≈${plural(Math.ceil(amount / m.net), 'período similar', 'períodos similares')}.`);
                 }
                 if (m.settings.monthlyIncome > 0) {
                     const p10 = m.settings.monthlyIncome * 0.1;
                     const p20 = m.settings.monthlyIncome * 0.2;
-                    lines.push(`Ahorrando el 10% de tu ingreso (${fmtQ(p10)}/mes) tardarías ≈${Math.ceil(amount / p10)} mes(es); al 20% (${fmtQ(p20)}/mes) serían ≈${Math.ceil(amount / p20)} mes(es).`);
+                    lines.push(`Ahorrando el 10% de tu ingreso (${fmtQ(p10)}/mes) tardarías ≈${plural(Math.ceil(amount / p10), 'mes', 'meses')}; al 20% (${fmtQ(p20)}/mes) serían ≈${plural(Math.ceil(amount / p20), 'mes', 'meses')}.`);
                 }
                 if (lines.length === 0) {
                     return withQuote(`Para calcular un plan hacia ${fmtQ(amount)} necesito que definas tu ingreso mensual en Ajustes.`, m, 'random');
@@ -607,8 +616,8 @@ export function getLocalResponse(
                 const pctG = g.targetAmount > 0 ? Math.round((g.currentAmount / g.targetAmount) * 100) : 0;
                 return `"${g.name}" (${pctG}%)`;
             }).join(', ');
-            let text = `Tienes ${m.activeGoals.length} meta(s) activa(s): ${list}.`;
-            if (m.completedGoalsCount > 0) text += ` Ya completaste ${m.completedGoalsCount} meta(s) antes.`;
+            let text = `Tienes ${plural(m.activeGoals.length, 'meta activa', 'metas activas')}: ${list}.`;
+            if (m.completedGoalsCount > 0) text += ` Ya completaste ${plural(m.completedGoalsCount, 'meta', 'metas')} antes.`;
             text += ' Pregúntame por el nombre de alguna para más detalle.';
             return withQuote(text, m, 'random');
         }
@@ -643,9 +652,9 @@ export function getLocalResponse(
             : '';
 
         const variants7 = [
-            () => `Tu próximo pago es en ${m.daysLeft} día(s), aproximadamente el ${dateStr}.${irregularNote} ${perDay}${projectionNote}`,
-            () => `Faltan ${m.daysLeft} día(s) para tu próximo ingreso (${dateStr}).${irregularNote} ${perDay}${projectionNote}`,
-            () => `El ${dateStr} te quedan ${m.daysLeft} día(s) por delante.${irregularNote} ${perDay}${projectionNote}`,
+            () => `Tu próximo pago es en ${plural(m.daysLeft, 'día', 'días')}, aproximadamente el ${dateStr}.${irregularNote} ${perDay}${projectionNote}`,
+            () => `Faltan ${plural(m.daysLeft, 'día', 'días')} para tu próximo ingreso (${dateStr}).${irregularNote} ${perDay}${projectionNote}`,
+            () => `El ${dateStr} te quedan ${plural(m.daysLeft, 'día', 'días')} por delante.${irregularNote} ${perDay}${projectionNote}`,
         ];
         return variants7[pickVariant('dia_pago', variants7.length, 'random')]();
     }
@@ -714,9 +723,10 @@ export function getLocalResponse(
             const due = fixedDueInfo(f, fixedCycle, nowFixed).due;
             return `${f.name} vence ${fmtShortDate(due)} — ${fmtMoney(f.amount, f.currency)}`;
         }).join(', ');
+        const usdNote = m.fixedPendingHasUSD ? FIXED_USD_NOTE : '';
         const variants10 = [
-            () => `Gastos fijos activos: ${fmtQ(m.fixedTotalQ)}/período. Pendientes: ${fmtQ(m.fixedPendingQ)}.${next3 ? ` Próximos: ${next3}.` : ''}`,
-            () => `Tienes ${fmtQ(m.fixedTotalQ)} en gastos fijos este período, de los cuales ${fmtQ(m.fixedPendingQ)} siguen pendientes.${next3 ? ` Los próximos son: ${next3}.` : ''}`,
+            () => `Gastos fijos activos: ${fmtQ(m.fixedTotalQ)}/período. Pendientes: ${fmtQ(m.fixedPendingQ)}${usdNote}.${next3 ? ` Próximos: ${next3}.` : ''}`,
+            () => `Tienes ${fmtQ(m.fixedTotalQ)} en gastos fijos este período, de los cuales ${fmtQ(m.fixedPendingQ)} siguen pendientes${usdNote}.${next3 ? ` Los próximos son: ${next3}.` : ''}`,
         ];
         return variants10[pickVariant('fijos', variants10.length, 'random')]();
     }
@@ -744,7 +754,7 @@ export function getLocalResponse(
         parts.push(`Ingresos del período: ${fmtQ(m.incomeQ)}.`);
         const perDay = perDayLine(m);
         if (perDay) parts.push(perDay);
-        if (m.fixedPendingQ > 0) parts.push(`Gastos fijos pendientes: ${fmtQ(m.fixedPendingQ)}.`);
+        if (m.fixedPendingQ > 0) parts.push(`Gastos fijos pendientes: ${fmtQ(m.fixedPendingQ)}${m.fixedPendingHasUSD ? FIXED_USD_NOTE : ''}.`);
         if (m.installTotal > 0) parts.push(`Cuotas mensuales: ${fmtQ(m.installTotal)}.`);
         if (m.hasBudget) parts.push(`Proyección a fin de período: ${fmtQ(m.projected)}.`);
         if (m.prevSamePointExpQ > 0) {
@@ -791,8 +801,8 @@ export function buildLocalOpening(
     incomeSources: IncomeSource[] = [],
 ): string {
     const m = computeLocalMetrics(transactions, settings, accounts, fixedExpenses, savingsGoals, creditInstallments, categoryBudgets, incomeSources);
-    const hour = m.now.getHours();
-    const saludo = hour < 12 ? 'Buenos días' : hour < 19 ? 'Buenas tardes' : 'Buenas noches';
+    const saludo = greetingFor(m.now);
+    const usdNote = m.fixedPendingHasUSD ? FIXED_USD_NOTE : '';
 
     const line1Variants = [
         () => `${saludo}, ${settings.userName}. Soy tu CFO personal y ya revisé tus números.`,
@@ -813,7 +823,7 @@ export function buildLocalOpening(
     } else if (m.hasBudget && m.projected > m.budgetLimit) {
         line3 = `A tu ritmo actual proyectas ${fmtQ(m.projected)}, por encima de tu presupuesto.`;
     } else if (m.fixedPendingList.length > 0) {
-        line3 = `Tienes ${m.fixedPendingList.length} gasto(s) fijo(s) pendiente(s) por ${fmtQ(m.fixedPendingQ)}.`;
+        line3 = `Tienes ${plural(m.fixedPendingList.length, 'gasto fijo pendiente', 'gastos fijos pendientes')} por ${fmtQ(m.fixedPendingQ)}${usdNote}.`;
     } else if (m.catTotals[0]) {
         line3 = `Tu mayor categoría es "${m.catTotals[0].label}" con ${fmtQ(m.catTotals[0].amount)}.`;
     } else if (m.activeGoals[0]) {

@@ -434,6 +434,8 @@ function FixedExpensesTab({
     const paid = active.filter(e => e.isPaid).length;
     const totalQ = active.filter(e => e.currency === 'Q').reduce((s, e) => s + e.amount, 0);
     const paidQ = active.filter(e => e.isPaid && e.currency === 'Q').reduce((s, e) => s + e.amount, 0);
+    // Fijos en dólares sin pagar: se muestran aparte (no se suman a los quetzales).
+    const pendingUSD = active.filter(e => !e.isPaid && e.currency === 'USD').reduce((s, e) => s + e.amount, 0);
 
     /** Abre la hoja "¿Cuándo se pagó?"; resuelve con la fecha elegida o null si se cancela. */
     const askPaidDate = (expense: FixedExpense, initial: Date, minDate: Date) =>
@@ -578,6 +580,9 @@ function FixedExpensesTab({
                         <View style={s.summaryDivider} />
                         <View style={s.summaryItem}>
                             <Money amount={totalQ - paidQ} currency="Q" size="md" tone="warning" decimals={0} align="center" containerStyle={s.summaryMoney} />
+                            {pendingUSD > 0 && (
+                                <Text style={s.summaryLbl} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.7} maxFontSizeMultiplier={1.2}>+ {formatMoney(pendingUSD, "USD")}</Text>
+                            )}
                             <Text style={s.summaryLbl} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.7} maxFontSizeMultiplier={1.2}>PENDIENTE</Text>
                         </View>
                         <View style={s.summaryDivider} />
@@ -685,7 +690,7 @@ function FixedExpensesTab({
                         <>
                             <Text style={s.sectionHint}>
                                 Comprometido este período: {formatMoney(totalQ - paidQ + debtTotals.Q, "Q")}
-                                {debtTotals.USD > 0 ? " · " + formatMoney(debtTotals.USD, "USD") : ""}
+                                {debtTotals.USD + pendingUSD > 0 ? " · " + formatMoney(debtTotals.USD + pendingUSD, "USD") : ""}
                                 {" "}(gastos fijos pendientes + deuda). Pagar una tarjeta no es un gasto nuevo.
                             </Text>
                             {debts.map(d => {
