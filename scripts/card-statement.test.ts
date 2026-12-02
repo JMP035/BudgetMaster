@@ -5,7 +5,7 @@ process.env.TZ = 'America/Guatemala';
 import {
   applyCardPaymentMatch, applyCardPaymentProposal, buildCardPaymentTxs, cardPaymentProposalKey, cutFromKey, cutKeyOf,
   debtsNotInFixed, liveCardPaymentProposals, matchCardPaymentSms, matchOutflowToCardPayment, planCardPaymentsUndo,
-  proposeCardPayment, scheduledDebts, statementFor, sumDebts,
+  defaultPayableCutKey, payableStatements, proposeCardPayment, scheduledDebts, statementFor, sumDebts,
 } from '../services/CardStatement';
 import { isTransferLike, buildPeriodBreakdown } from '../services/BudgetBreakdown';
 import { sumByCurrency } from '../services/CardCycle';
@@ -349,6 +349,26 @@ const NOW = d(2026, 11, 12);
   check('nombres sin relación no quitan nada', debtsNotInFixed(debts, [{ name: 'Internet', isActive: true }]).length === debts.length);
   const tot = sumDebts(debts);
   check('sumDebts suma Q y USD', tot.Q === Math.round((9276.01 + 1200) * 100) / 100 && tot.USD === 39.67, JSON.stringify(tot));
+}
+
+// ─────────────────────────────────────────────────────────────
+// Estados que se pueden pagar y cuál sale elegido (G3 / D-4 del informe 2-dic)
+// ─────────────────────────────────────────────────────────────
+{
+  const two = payableStatements(c1, userCycle(), [], NOW);
+  check('payable: con cargos en los dos últimos ciclos devuelve 2', two.length === 2, two.map(s => s.cutKey).join(','));
+  check('payable: del más antiguo al más reciente', two[0]?.cutKey === '2026-10-09' && two[1]?.cutKey === '2026-11-09', two.map(s => s.cutKey).join(','));
+  check('payable: el predeterminado es el más antiguo con saldo', defaultPayableCutKey(two) === '2026-10-09');
+
+  const paidOld = [...userCycle(), tx('pay_old', d(2026, 11, 1), 999, { type: 'transfer', category: 'transfer', accountId: 'c1', cardPayment: { cardId: 'c1', cutKey: '2026-10-09' } })];
+  const onlyRecent = payableStatements(c1, paidOld, [], NOW);
+  check('payable: el antiguo pagado ya no sale', onlyRecent.length === 1 && onlyRecent[0].cutKey === '2026-11-09', onlyRecent.map(s => s.cutKey).join(','));
+  check('payable: entonces el predeterminado es el reciente', defaultPayableCutKey(onlyRecent) === '2026-11-09');
+
+  check('payable: max se respeta', payableStatements(c1, userCycle(), [], NOW, 1).length === 1
+    && payableStatements(c1, userCycle(), [], NOW, 1)[0].cutKey === '2026-11-09');
+  const none = payableStatements(c1, [], [], NOW);
+  check('payable: sin deuda sale solo el más reciente', none.length === 1 && defaultPayableCutKey(none) === '2026-11-09');
 }
 
 console.log(`\n${checks} comprobaciones, ${failures} fallos`);

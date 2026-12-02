@@ -24,7 +24,7 @@ import {
 } from "../services/TransferForm";
 import type { SmsJoinPlan } from "../services/TransferForm";
 import { nextInstallmentCut } from "../services/InstallmentSchedule";
-import { statementFor } from "../services/CardStatement";
+import { defaultPayableCutKey, payableStatements, statementFor } from "../services/CardStatement";
 import type { StatementStatus } from "../services/CardStatement";
 import { formatShortDay } from "../services/BudgetBreakdown";
 import { isSmsFeatureOn } from "../services/features";
@@ -855,7 +855,7 @@ export default function AccountsScreen({
   const [editingAcc, setEditingAcc] = useState<Account | undefined>();
   const [editingInst, setEditingInst] = useState<CreditInstallment | undefined>();
   const [createType, setCreateType] = useState<AccountType | undefined>();
-  const [cardSheet, setCardSheet] = useState<{ kind: 'amount' | 'pay'; cardId: string; fromId?: string } | null>(null);
+  const [cardSheet, setCardSheet] = useState<{ kind: 'amount' | 'pay'; cardId: string; fromId?: string; cutKey?: string } | null>(null);
   const [adjustId, setAdjustId] = useState<string | null>(null);
 
   // Android no maneja dos Modal a la vez: al pasar de una ventana a otra se cierra la actual y se abre la siguiente
@@ -942,7 +942,12 @@ export default function AccountsScreen({
   const firstAutoId = activeAccounts.find(a => a.type !== 'credit' && balanceModeOf(a) === 'auto')?.id;
   const adjustAcc = adjustId ? accounts.find(a => a.id === adjustId) : undefined;
   const sheetCard = cardSheet ? accounts.find(a => a.id === cardSheet.cardId) : undefined;
-  const sheetStatement = sheetCard ? statementFor(sheetCard, transactions, creditInstallments, new Date()) : null;
+  // Estados que se pueden pagar (el último y los anteriores con saldo); el elegido es el que tocó la persona o,
+  // si no, el predeterminado (el más antiguo que todavía debe algo: defaultPayableCutKey).
+  const sheetStatements = sheetCard ? payableStatements(sheetCard, transactions, creditInstallments, new Date()) : [];
+  const sheetCutKey = cardSheet?.cutKey ?? defaultPayableCutKey(sheetStatements);
+  const sheetStatement = sheetStatements.find(st => st.cutKey === sheetCutKey) ?? sheetStatements[sheetStatements.length - 1] ?? null;
+  const selectSheetCut = (cutKey: string) => setCardSheet(prev => (prev ? { ...prev, cutKey } : prev));
 
   // ── Handlers Cuentas ─────────────────────────────────────
   const handleSaveAccount = async (account: Account) => {
@@ -1366,6 +1371,11 @@ export default function AccountsScreen({
                                 ? [stmt.toPay.Q > 0 ? formatMoney(stmt.toPay.Q, 'Q') : null, stmt.toPay.USD > 0 ? formatMoney(stmt.toPay.USD, 'USD') : null].filter(Boolean).join(' · ')
                                 : 'Sin saldo en este estado'}
                             </Text>
+                            {stmt.isEstimated && (stmt.toPay.Q > 0 || stmt.toPay.USD > 0) && (
+                              <Text style={[s.accExtra, s.stmtEstimateNote]}>
+                                Estimado con tus SMS: puede faltar lo que el banco no avisa (seguros, membresías, comisiones). Escribe el monto real de tu estado.
+                              </Text>
+                            )}
                             {stmt.status !== 'paid' && stmt.due && (
                               <Text style={[s.accExtra, stmt.status === 'overdue' && { color: C.danger }]}>
                                 {stmt.status === 'overdue' ? 'Venció el ' : 'Paga antes del '}{formatShortDay(stmt.due)}
@@ -1524,16 +1534,22 @@ export default function AccountsScreen({
       )}
       {cardSheet?.kind === 'amount' && sheetCard && sheetStatement && (
         <StatementAmountSheet
+          key={sheetStatement.cutKey}
           card={sheetCard}
           statement={sheetStatement}
+          statements={sheetStatements}
+          onSelectCut={selectSheetCut}
           onSave={amounts => { void handleSaveStatementAmount(sheetCard.id, sheetStatement.cutKey, amounts); }}
           onClose={() => setCardSheet(null)}
         />
       )}
       {cardSheet?.kind === 'pay' && sheetCard && sheetStatement && (
         <CardPaymentSheet
+          key={sheetStatement.cutKey}
           card={sheetCard}
           statement={sheetStatement}
+          statements={sheetStatements}
+          onSelectCut={selectSheetCut}
           fromChoices={accounts.filter(a => a.isActive && a.type !== 'credit')}
           initialFromId={cardSheet.fromId}
           onSave={p => { void handleRegisterPayment(sheetCard.id, sheetStatement.cutKey, p); }}
@@ -1610,6 +1626,7 @@ const s = StyleSheet.create({
   accName: { color: C.textPrimary, fontSize: 15, fontWeight: '800', flexShrink: 1 },
   accType: { color: C.textSub, fontSize: 11, marginTop: 2 },
   accExtra: { color: C.textSub, fontSize: 10, marginTop: 3 },
+  stmtEstimateNote: { color: C.warning, flexShrink: 1 },
   noInst: { color: C.textSub, fontSize: 12, marginBottom: 4 },
   accMoney: { alignSelf: 'stretch', marginBottom: 4 },
   bankBadge: { paddingHorizontal: 6, paddingVertical: 2, borderRadius: 6 },

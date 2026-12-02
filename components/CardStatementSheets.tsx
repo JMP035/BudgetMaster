@@ -17,6 +17,48 @@ import { InlineNotice } from "./InlineNotice";
 type Cur = "Q" | "USD";
 const CURS: Cur[] = ["Q", "USD"];
 
+/** «Q 100.00 · $ 5.00» de lo que falta en un estado (solo las monedas con saldo). */
+function remainingLabel(s: CardStatement): string {
+    return [s.remaining.Q > 0.005 ? formatMoney(s.remaining.Q, "Q") : null, s.remaining.USD > 0.005 ? formatMoney(s.remaining.USD, "USD") : null]
+        .filter(Boolean).join(" · ");
+}
+
+/**
+ * Selector del estado (corte) cuando hay más de uno por pagar: un chip por estado, «Al 9 nov» y lo que falta.
+ * Con un solo estado no se muestra nada.
+ */
+function StatementPicker({ statements, selected, onSelectCut }: {
+    statements: CardStatement[];
+    selected: string;
+    onSelectCut: (cutKey: string) => void;
+}) {
+    if (statements.length <= 1) return null;
+    return (
+        <View>
+            <Text style={st.lbl}>ESTADO</Text>
+            <View style={st.chipWrap}>
+                {statements.map(s => {
+                    const on = s.cutKey === selected;
+                    const rest = remainingLabel(s);
+                    return (
+                        <TouchableOpacity
+                            key={s.cutKey}
+                            style={[st.chip, st.stmtChip, on && st.chipActive]}
+                            onPress={() => onSelectCut(s.cutKey)}
+                            accessibilityRole="button"
+                            accessibilityLabel={`Estado al ${formatShortDay(s.cut)}. ${rest ? "Falta " + rest : "Pagado"}`}
+                            accessibilityState={{ selected: on }}
+                        >
+                            <Text style={[st.chipTxt, on && { color: C.textPrimary }]} numberOfLines={1}>Al {formatShortDay(s.cut)}</Text>
+                            <Text style={st.stmtChipSub} numberOfLines={2}>{rest ? `Falta ${rest}` : "Pagado"}</Text>
+                        </TouchableOpacity>
+                    );
+                })}
+            </View>
+        </View>
+    );
+}
+
 /** Texto editable de un monto (sin separador de miles; 2 decimales). */
 function inputText(n: number): string {
     return n > 0 ? String(Math.round(n * 100) / 100) : "";
@@ -25,9 +67,13 @@ function inputText(n: number): string {
 // ─────────────────────────────────────────────────────────────
 // HOJA — INGRESAR EL MONTO REAL DEL ESTADO DE CUENTA
 // ─────────────────────────────────────────────────────────────
-export function StatementAmountSheet({ card, statement, onSave, onClose }: {
+export function StatementAmountSheet({ card, statement, statements, onSelectCut, onSave, onClose }: {
     card: Account;
+    /** Estado elegido (el que se edita). */
     statement: CardStatement;
+    /** Estados entre los que se puede elegir (con uno solo no se muestra el selector). */
+    statements?: CardStatement[];
+    onSelectCut?: (cutKey: string) => void;
     onSave: (amounts: { Q?: number; USD?: number }) => void;
     onClose: () => void;
 }) {
@@ -60,6 +106,9 @@ export function StatementAmountSheet({ card, statement, onSave, onClose }: {
             }
         >
             <Text style={st.sub}>{card.name} · estado al {formatShortDay(statement.cut)}</Text>
+            {!!statements && !!onSelectCut && (
+                <StatementPicker statements={statements} selected={statement.cutKey} onSelectCut={onSelectCut} />
+            )}
             <Text style={st.hint}>
                 Escribe lo que dice tu estado de cuenta (el banco lo manda por correo, no por SMS). Cada moneda se paga por separado. Si dejas un campo vacío, la app usa su estimado: los cargos de esa tarjeta en ese ciclo.
             </Text>
@@ -89,9 +138,13 @@ export function StatementAmountSheet({ card, statement, onSave, onClose }: {
 // ─────────────────────────────────────────────────────────────
 // HOJA — REGISTRAR EL PAGO DE LA TARJETA
 // ─────────────────────────────────────────────────────────────
-export function CardPaymentSheet({ card, statement, fromChoices, initialFromId, onSave, onClose }: {
+export function CardPaymentSheet({ card, statement, statements, onSelectCut, fromChoices, initialFromId, onSave, onClose }: {
     card: Account;
+    /** Estado elegido (al que va el pago). */
     statement: CardStatement;
+    /** Estados con saldo entre los que se puede elegir (con uno solo no se muestra el selector). */
+    statements?: CardStatement[];
+    onSelectCut?: (cutKey: string) => void;
     /** Cuentas de las que puede salir el pago (no tarjetas). */
     fromChoices: Account[];
     /** Cuenta de origen ya elegida (por ejemplo, desde «Transferir»); si no, la «cuenta con la que pagas» de la tarjeta. */
@@ -153,6 +206,9 @@ export function CardPaymentSheet({ card, statement, fromChoices, initialFromId, 
             }
         >
             <Text style={st.sub}>{card.name} · estado al {formatShortDay(statement.cut)}</Text>
+            {!!statements && !!onSelectCut && (
+                <StatementPicker statements={statements} selected={statement.cutKey} onSelectCut={onSelectCut} />
+            )}
             <Text style={st.hint}>
                 Pagar la tarjeta no es un gasto nuevo: es una transferencia de tu cuenta a la tarjeta, así que no suma a tus gastos del período. Puedes pagar solo una parte; lo que falte sigue pendiente.
             </Text>
@@ -265,4 +321,6 @@ const st = StyleSheet.create({
     chipActive: { borderColor: C.glassActiveBorder, backgroundColor: C.glassActive },
     chipTxt: { color: C.textSub, fontSize: 12, fontWeight: "700", flexShrink: 1 },
     dot: { width: 10, height: 10, borderRadius: 5 },
+    stmtChip: { flexDirection: "column", alignItems: "flex-start", gap: 2 },
+    stmtChipSub: { color: C.textSub, fontSize: 11, flexShrink: 1 },
 });

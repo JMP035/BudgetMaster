@@ -669,6 +669,11 @@ function CapacityDetailModal({ cap, onClose }: { cap: CapacityResult; onClose: (
                         {capacityBasisText(cap.basis)}
                         {p.installmentsIncluded > 0 ? ` Las cuotas de visacuotas de este ciclo (${formatMoney(p.installmentsIncluded, "Q")}) ya van dentro del estado: no se suman dos veces.` : ""}
                     </Text>
+                    {p.statementIsEstimated && (
+                        <Text style={ni.footnote}>
+                            El estado de la tarjeta es estimado y puede quedarse corto: escribe el monto real en Cuentas para que este cálculo sea exacto.
+                        </Text>
+                    )}
 
                     <TouchableOpacity style={ni.btn} onPress={onClose} accessibilityRole="button">
                         <Text style={ni.btnTxt}>Entendido</Text>

@@ -168,6 +168,41 @@ export function statementFor(
   return { cardId: card.id, cutKey, cut: cutD, due, estimated, real, toPay, paid, remaining, status, isEstimated, open };
 }
 
+function owes(st: CardStatement): boolean {
+  return st.remaining.Q > EPS || st.remaining.USD > EPS;
+}
+
+/**
+ * Estados que se pueden pagar: el último corte cerrado SIEMPRE y, hacia atrás (hasta `max` cortes en total),
+ * los anteriores que todavía deben algo. Del más antiguo al más reciente.
+ */
+export function payableStatements(
+  card: Account,
+  txs: Transaction[],
+  insts: CreditInstallment[],
+  now: Date,
+  max = 3,
+): CardStatement[] {
+  const limit = Math.max(1, Math.floor(max) || 1);
+  const out: CardStatement[] = [];
+  let cut = lastClosedCut(card, now);
+  for (let i = 0; i < limit; i++) {
+    const st = statementFor(card, txs, insts, now, cut);
+    if (i === 0 || owes(st)) out.push(st);
+    cut = previousCut(card, cut);
+  }
+  return out.reverse();
+}
+
+/**
+ * Estado que sale elegido para pagar: el MÁS ANTIGUO que todavía debe algo; si ninguno debe, el más reciente.
+ * (Decisión D-4 del informe 2-dic: si se prefiere otro criterio, solo cambia esta función.)
+ */
+export function defaultPayableCutKey(list: CardStatement[]): string {
+  const oldestOwing = list.find(owes);
+  return (oldestOwing ?? list[list.length - 1])?.cutKey ?? '';
+}
+
 // ─────────────────────────────────────────────────────────────
 // Deuda programada (pestaña «Fijos» de Presupuesto)
 // ─────────────────────────────────────────────────────────────

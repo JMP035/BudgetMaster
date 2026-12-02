@@ -285,11 +285,11 @@ Registra dónde está tu dinero real:
 
 En el detalle de cada tarjeta con corte y pago ves el bloque **«Estado al {corte}»**:
 
-- **Cuánto debes**, en quetzales y en dólares **por separado** (cada saldo se paga por su cuenta), con la etiqueta **«Estimado»** (la suma de los cargos de la tarjeta en ese ciclo, cuotas de visacuotas incluidas) o **«Del estado de cuenta»** (el monto real que escribiste).
+- **Cuánto debes**, en quetzales y en dólares **por separado** (cada saldo se paga por su cuenta), con la etiqueta **«Estimado»** (la suma de los cargos de la tarjeta en ese ciclo, cuotas de visacuotas incluidas) o **«Del estado de cuenta»** (el monto real que escribiste). Cuando es estimado, un aviso te recuerda que **puede quedarse corto**: el banco no avisa por SMS todos los cargos (seguros, membresías, comisiones), así que conviene escribir el monto real. El detalle de **Capacidad de pago** del Inicio también lo avisa.
 - **«Paga antes del {fecha}»** (el día de pago después del corte) y el estado: **Pendiente**, **Pago parcial**, **Pagado** o **Vencido** («Venció el {fecha}»).
 - **Ciclo abierto**: lo que llevas gastado desde el último corte.
 - **«Ingresar monto real»**: el banco (BAC) no manda el total de la tarjeta por SMS (el estado llega por correo), así que ahí escribes lo que dice tu estado de cuenta, un campo por moneda. Si lo dejas vacío se usa el estimado.
-- **«Registrar pago»**: precarga lo que falta por moneda; puedes pagar solo una parte, elegir la fecha y la cuenta de origen. Lo que falta sigue pendiente.
+- **«Registrar pago»**: precarga lo que falta por moneda; puedes pagar solo una parte, elegir la fecha y la cuenta de origen. Lo que falta sigue pendiente. Si debes más de un estado, arriba eliges cuál pagas (**ESTADO**, un chip por corte con lo que falta); sale elegido el más antiguo que todavía debe algo. «Ingresar monto real» trae el mismo selector.
 - **Pagar la tarjeta es una transferencia entre tus cuentas, no un gasto nuevo**: no suma a tus gastos del período ni se cuenta dos veces (cada compra ya contó cuando la hiciste con la tarjeta).
 - **Con SMS (Android)**: si el banco manda el SMS del pago, la app lo asigna al estado cerrado más reciente que aún deba esa moneda y, si hay una salida de tu cuenta pagadora con el mismo monto (±0.01) dentro de 36 horas, las junta en una sola transferencia neutra. Si solo hay una salida que se parece a lo que falta (±1 %) entre el corte y el vencimiento + 5 días, el Centro de revisión te pregunta **«¿Es el pago de tu tarjeta?»**. **Deshacer** una sincronización revierte esos emparejamientos.
 - Dos tutoriales lo cuentan en orden (también en la guía del Inicio): **«Registrar una compra con tarjeta»** y **«Pagar la tarjeta»**.

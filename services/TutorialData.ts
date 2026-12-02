@@ -1008,15 +1008,15 @@ export const TUTORIALS: Tutorial[] = [
                 id: 'pt_3', elementId: 'accounts_card_actions', screen: 'accounts', action: { id: 'accounts:setTab', arg: 'accounts' }, position: 'top', icon: 'create-outline', padding: 8, requires: 'credit_card',
                 title: '3. Monto real (opcional)',
                 lead: 'Con «Ingresar monto real» escribes lo que dice tu estado de cuenta, uno por cada moneda.',
-                description: 'Si lo dejas vacío se usa el estimado. Cuando lo escribes, la etiqueta cambia a «Del estado de cuenta».',
+                description: 'Si lo dejas vacío se usa el estimado. Cuando lo escribes, la etiqueta cambia a «Del estado de cuenta».\n\nEl estimado puede quedarse corto: el banco no avisa por SMS todos los cargos (seguros, membresías, comisiones).',
                 emptyHint: 'Cuando una tarjeta tenga estado verás aquí sus botones.',
             },
             {
                 id: 'pt_4', elementId: 'accounts_card_actions', screen: 'accounts', action: { id: 'accounts:setTab', arg: 'accounts' }, position: 'top', icon: 'card-outline', padding: 8, requires: 'credit_card',
                 title: '4. Registra el pago o deja que el SMS lo detecte',
                 lead: '«Registrar pago» precarga lo que falta por moneda; puedes pagar solo una parte, cambiar la fecha y elegir la cuenta de origen.',
-                description: 'Si el banco manda el SMS del pago, la app lo empareja sola con la salida de tu cuenta pagadora (mismo monto, hasta 36 horas) o te pregunta «¿Es el pago de tu tarjeta?» en el Centro de revisión.',
-                noSmsDescription: 'Lo que falta sigue pendiente hasta que lo pagues.',
+                description: '¿Debes más de un estado? Arriba eliges cuál; empieza por el más antiguo.\n\nCon el SMS del pago, la app lo empareja sola con la salida de tu cuenta pagadora (mismo monto, hasta 36 horas) o te pregunta «¿Es el pago de tu tarjeta?» en el Centro de revisión.',
+                noSmsDescription: 'Lo que falta sigue pendiente hasta que lo pagues.\n\nSi debes más de un estado, arriba eliges cuál pagas; empieza por el más antiguo.',
                 emptyHint: 'Cuando una tarjeta tenga estado verás aquí sus botones.',
             },
             {
