@@ -116,6 +116,8 @@ Desliza hacia abajo (*pull to refresh*) para recargar todos los datos.
 
 ### Barra inferior de navegación
 
+Solo la pestaña activa muestra su nombre (se ensancha para que quepa completo); las demás muestran solo el ícono. TalkBack lee el nombre de cada pestaña aunque no se vea. Las pestañas internas de las pantallas (por ejemplo, «Gastos Fijos» en Presupuesto) se parten en dos líneas en vez de achicar la letra.
+
 | Ícono | Pestaña | Función |
 |-------|---------|---------|
 | 🏠 | Inicio | Dashboard |

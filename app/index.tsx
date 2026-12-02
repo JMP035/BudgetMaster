@@ -100,12 +100,16 @@ function TabBar({ tab, showAI, onSwitch, onToggleAI }: TabBarProps) {
             key={t.id}
             ref={t.tutRef}
             collapsable={false}
-            style={tb.item}
+            style={[tb.item, { flex: isActive && !isAdd ? 1.8 : 1 }]}
           >
             <TouchableOpacity
               style={isAdd ? tb.addButton : tb.button}
+              // D-10: la pestaña activa crece (flex 1.8) para su nombre; switchTab/toggleAI ya animan el cambio (LayoutAnimation).
               onPress={() => isAdvisor ? onToggleAI() : onSwitch(t.id as Tab)}
               activeOpacity={0.7}
+              accessibilityRole="tab"
+              accessibilityLabel={t.label}
+              accessibilityState={{ selected: isActive }}
             >
               <View style={[isAdd && tb.addBubble, isActive && !isAdd && tb.tabBg]}>
                 <Ionicons
@@ -114,9 +118,11 @@ function TabBar({ tab, showAI, onSwitch, onToggleAI }: TabBarProps) {
                   color={isAdd ? C.onPrimary : isActive ? C.primaryLight : C.textMuted}
                 />
               </View>
-              {!isAdd && (
-                <Text style={[tb.label, isActive && { color: C.primaryLight }]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.8}>{t.label}</Text>
+              {/* D-10: solo la pestaña activa muestra su nombre (las demás, solo el ícono; TalkBack lee el nombre igual). */}
+              {!isAdd && isActive && (
+                <Text style={[tb.label, { color: C.primaryLight }]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.9} maxFontSizeMultiplier={1.2}>{t.label}</Text>
               )}
+              {!isAdd && !isActive && <View style={tb.labelSpacer} />}
             </TouchableOpacity>
           </View>
         );
@@ -812,5 +818,7 @@ const tb = StyleSheet.create({
   },
   tabBg: { backgroundColor: C.primaryDark + "44", paddingHorizontal: 14, paddingVertical: 6, borderRadius: 20, borderWidth: 1, borderColor: C.primary + "55" },
   addBubble: { width: 56, height: 56, borderRadius: 28, backgroundColor: C.primary, alignItems: "center", justifyContent: "center", borderWidth: 2, borderColor: C.primaryLight, borderTopColor: C.primaryGlow, borderBottomColor: C.primaryDark, ...shadow(C.primaryGlow, 12, 0.7) },
-  label: { color: C.textMuted, fontSize: 9, fontWeight: "700", letterSpacing: 0.2 },
+  label: { color: C.textMuted, fontSize: 11, lineHeight: 14, fontWeight: "700", letterSpacing: 0.2 },
+  // Mismo alto que el nombre: los íconos de las pestañas sin nombre quedan alineados con el de la activa.
+  labelSpacer: { height: 14 },
 });

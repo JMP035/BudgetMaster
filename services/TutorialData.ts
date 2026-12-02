@@ -221,7 +221,7 @@ export const TUTORIALS: Tutorial[] = [
                 id: 'ini_9', elementId: 'dash_recent', screen: 'dashboard', position: 'top', icon: 'list-outline', padding: 8,
                 title: 'Movimientos recientes',
                 lead: 'Tus últimos registros.',
-                description: 'Para buscar, filtrar o editar cualquier movimiento usa la pestaña Movimientos.',
+                description: 'Para buscar, filtrar o editar cualquier movimiento usa la pestaña Movimientos (el ícono de lista de la barra inferior).',
             },
             {
                 id: 'ini_10', elementId: 'sync_btn', screen: 'dashboard', position: 'bottom', icon: 'sync-circle-outline', padding: 16, requiresSms: true,

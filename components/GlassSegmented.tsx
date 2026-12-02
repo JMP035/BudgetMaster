@@ -52,9 +52,8 @@ export function GlassSegmented<T extends string>({
                                 {!!o.icon && <Ionicons name={o.icon} size={14} color={color} />}
                                 <Text
                                     style={[s.label, { color, fontWeight: active ? "800" : "700" }]}
-                                    numberOfLines={1}
-                                    adjustsFontSizeToFit
-                                    minimumFontScale={0.8}
+                                    numberOfLines={2}
+                                    maxFontSizeMultiplier={1.2}
                                 >
                                     {o.label}
                                 </Text>
@@ -83,7 +82,8 @@ const s = StyleSheet.create({
         gap: 5,
     },
     itemActive: { backgroundColor: C.glassActive, borderColor: C.glassActiveBorder },
-    label: { fontSize: 13, flexShrink: 1, textAlign: "center" },
+    // D-10: hasta 2 líneas sin achicar la letra (el alto por defecto, 40, cabe en dos líneas de 14).
+    label: { fontSize: 12, lineHeight: 14, flexShrink: 1, textAlign: "center" },
 });
 
 export default GlassSegmented;
