@@ -500,6 +500,24 @@ function FixedExpensesTab({
             }
         }
 
+        // D-8: con AUTO se pregunta si también se anota el gasto (antes se creaba siempre). Cerrar = no marcar nada.
+        let createTx = false;
+        if (expense.autoRecord) {
+            const payAcc = expense.accountId ? debtAccounts.find(a => a.isActive && a.id === expense.accountId) : undefined;
+            const choice = await dialog.show({
+                title: "¿Crear también el gasto?",
+                message: `Se anota ${expense.name} por ${formatMoney(expense.amount, expense.currency)} en Movimientos${payAcc ? ` (en ${payAcc.name})` : ""}. Si ya lo anotaste o llegó por SMS, elige «Solo marcar pagado».`,
+                variant: "info",
+                icon: "receipt-outline",
+                actions: [
+                    { label: "Sí, crear gasto", value: "create", kind: "primary" },
+                    { label: "Solo marcar pagado", value: "mark", kind: "secondary" },
+                ],
+            });
+            if (choice === null) return;
+            createTx = choice === "create";
+        }
+
         // Pago a mano: se pregunta la fecha (por defecto, el día de cobro si ya pasó; si no, hoy).
         const now = new Date();
         const period = periodFor(cycle, now);
@@ -509,8 +527,8 @@ function FixedExpensesTab({
         const paidAt = new Date(pickedDay.getFullYear(), pickedDay.getMonth(), pickedDay.getDate(),
             now.getHours(), now.getMinutes(), now.getSeconds(), now.getMilliseconds());
         const cycleKey = cycleKeyFor(cycle, formatDateOnly(pickedDay)) ?? period.key;
-        if (expense.autoRecord) {
-            // Al marcar como pagado con auto-registro: id determinístico, reversible y único por período
+        if (createTx) {
+            // «Sí, crear gasto»: id determinístico, reversible y único por período
             let txId = feTxId(expense.id, cycleKey);
             if (transactions.some(t => t.id === txId)) txId = `${txId}_${Date.now()}`;
             const tx: Transaction = buildFixedPaidTx(

@@ -27,6 +27,12 @@ const baseline: Record<string, Snapshot> = JSON.parse(fs.readFileSync(path.join(
  * Cada entrada: tutorial → palabra → por qué.
  */
 const ALLOWED_MISSING: Record<string, Record<string, string>> = {
+  tutorial_presupuesto: {
+    etiqueta: 'D-8: ahora se pregunta «¿Crear también el gasto?» (budget_3)',
+    registra: 'D-8: ahora se pregunta «¿Crear también el gasto?» (budget_3)',
+    'automáticamente': 'D-8: ahora se pregunta «¿Crear también el gasto?» (budget_3)',
+    revierte: 'D-8: ahora se pregunta «¿Crear también el gasto?» (budget_3)',
+  },
   tutorial_stats: {
     avisa: 'D-1: se quitó el interruptor; las transferencias por aclarar no suman',
     sea: 'D-1: se quitó el interruptor; las transferencias por aclarar no suman',

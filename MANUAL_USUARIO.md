@@ -209,9 +209,9 @@ La pestaña Presupuesto tiene **cuatro secciones**: Gastos Fijos, Categorías, M
 Tus compromisos recurrentes: renta, internet, seguros, cuota del gym…
 
 - **Agregar**: botón ➕ flotante → nombre, monto, moneda (Q/USD), día del mes en que vence (1–31), categoría, cuenta o tarjeta (opcional) y notas.
-- **Cuenta o tarjeta (opcional)**: elige de dónde sale el pago. La fila muestra un chip con el nombre de esa cuenta junto al día de pago. Con AUTO, al marcarlo pagado el movimiento queda en esa cuenta: si es una tarjeta entra a su «Ciclo abierto»; si la cuenta lleva su saldo automático, lo resta; en otra cuenta solo organiza tus pagos y no cambia el saldo guardado. Si eliges una tarjeta que ya carga una visacuota con el mismo monto, la app te avisa: si ese gasto fijo es la cuota, no lo agregues, porque se contaría dos veces. Si borras la cuenta, el gasto fijo se queda sin cuenta.
+- **Cuenta o tarjeta (opcional)**: elige de dónde sale el pago. La fila muestra un chip con el nombre de esa cuenta junto al día de pago. Con AUTO, al marcarlo pagado y elegir «Sí, crear gasto», el movimiento queda en esa cuenta: si es una tarjeta entra a su «Ciclo abierto»; si la cuenta lleva su saldo automático, lo resta; en otra cuenta solo organiza tus pagos y no cambia el saldo guardado. Si eliges una tarjeta que ya carga una visacuota con el mismo monto, la app te avisa: si ese gasto fijo es la cuota, no lo agregues, porque se contaría dos veces. Si borras la cuenta, el gasto fijo se queda sin cuenta.
 - **Con SMS**: si llega el SMS del banco con el mismo nombre en cualquier día del mismo período, el gasto se marca pagado solo (con ciclo quincenal, semanal o irregular el período de los gastos fijos es el mes). El monto puede variar hasta 10 %. Si el SMS viene de otra cuenta, o hay dos candidatos, te lo pregunta en el Centro de revisión; si ya lo marcaste a mano, el SMS se une a tu registro y no se cuenta dos veces.
-- **Registrar automáticamente (AUTO)**: si está activado, al marcar el gasto como pagado ✓ se crea la transacción de gasto automáticamente. Activado por defecto.
+- **Registrar automáticamente (AUTO)**: al marcarlo pagado ✓ la app te pregunta **«¿Crear también el gasto?»**: **«Sí, crear gasto»** lo anota en Movimientos (en su cuenta o tarjeta, si tiene) o **«Solo marcar pagado»** si ya lo anotaste o llegó por SMS. Si cierras la pregunta, no se marca nada. Activado por defecto.
 - **Marcar como pagado**: toca la casilla a la izquierda; la app te pregunta en qué fecha se pagó. Se tacha y suma al progreso del período.
 - **Editar**: mantén presionada la tarjeta. **Eliminar**: ícono 🗑.
 - Si pasa el día de vencimiento sin pagar, aparece la insignia roja **VENCIDO**.
@@ -579,7 +579,7 @@ Verifica que la clave esté completa y sin espacios, y que tocaste **Guardar Cam
 Sí. Cada transacción, cuenta, gasto fijo y meta tiene su propia moneda, y la app muestra balances separados. El tipo de cambio (Banguat) se usa para consolidar el patrimonio y medir tus cuotas en dólares contra tu ingreso.
 
 **Marqué un gasto fijo como pagado por error.**
-Toca la casilla otra vez para desmarcarlo. Si tenía AUTO activado, la transacción creada se revierte al desmarcarlo; confírmalo en Movimientos.
+Toca la casilla otra vez para desmarcarlo. Si al marcarlo elegiste «Sí, crear gasto», el movimiento creado se borra al desmarcarlo; confírmalo en Movimientos. Con «Solo marcar pagado» no se creó ningún movimiento.
 
 **¿Cómo respaldo mis datos?**
 Los datos viven solo en el almacenamiento del teléfono. Si desinstalas la app o usas «Borrar Todos los Datos», se pierden. Aún no hay exportación integrada ni copia en la nube.

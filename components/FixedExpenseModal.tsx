@@ -209,7 +209,7 @@ export function FixedExpenseModal({ onSave, onClose, existing, prefill, customCa
             <View style={md.switchRow}>
                 <View style={{ flex: 1 }}>
                     <Text style={md.lbl}>REGISTRAR AUTOMÁTICAMENTE</Text>
-                    <Text style={md.hint}>Al marcarlo como pagado, se crea una transacción automáticamente.</Text>
+                    <Text style={md.hint}>Al marcarlo pagado, la app te ofrece anotar el gasto en Movimientos.</Text>
                 </View>
                 <TouchableOpacity
                     style={[md.toggle, autoRecord && md.toggleActive]}

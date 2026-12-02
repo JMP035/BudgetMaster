@@ -548,7 +548,7 @@ export const TUTORIALS: Tutorial[] = [
                 id: 'budget_3', elementId: 'budget_fixed_list', screen: 'budget', scrollKey: 'budget_fixed', position: 'top', icon: 'checkbox-outline', padding: 8,
                 title: 'Marcar como pagado',
                 lead: 'Toca la casilla de un gasto para marcarlo como pagado; la app te pregunta en qué fecha se pagó (por defecto, su día de cobro si ya pasó).',
-                description: 'Si tiene la etiqueta AUTO, la app lo registra en Movimientos automáticamente y lo revierte si lo desmarcas.',
+                description: 'Con AUTO, la app te pregunta si también anota el gasto:\n• «Sí, crear gasto»: va a Movimientos y se quita si lo desmarcas.\n• «Solo marcar pagado»: si ya lo anotaste o llegó por SMS.',
                 emptyHint: 'Todavía no tienes gastos fijos. Agrega el primero con el botón + de esta pestaña.',
             },
             {
@@ -1071,7 +1071,7 @@ export const TUTORIALS: Tutorial[] = [
             {
                 id: 'fxa_3', elementId: 'budget_fixed_list', screen: 'budget', scrollKey: 'budget_fixed', position: 'top', icon: 'checkbox-outline', padding: 8,
                 title: '3. Márcalo pagado',
-                lead: 'Con AUTO, al marcarlo pagado el movimiento queda en esa cuenta.',
+                lead: 'Con AUTO, al marcarlo pagado eliges «Sí, crear gasto» y el movimiento queda en esa cuenta.',
                 description: '• Si es tarjeta, entra a su «Ciclo abierto».\n• Si la cuenta lleva saldo automático, lo resta.',
                 emptyHint: 'Todavía no tienes gastos fijos. Agrega el primero con el botón + de esta pestaña.',
             },
