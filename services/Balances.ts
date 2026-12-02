@@ -50,8 +50,9 @@ interface EffectOpts {
  * - income suma y expense resta en su `accountId`.
  * - Mitad de un par SMS (transferPairId): el signo lo da el tipo previo (`transferPrev.type`) sobre su `accountId`;
  *   cada mitad mueve la cuenta donde está aunque ambas sean neutras para las estadísticas.
- * - Transferencia manual o pago de tarjeta: `fromAccountId` resta el monto y `toAccountId` suma `toAmount ?? amount`.
- *   Un pago de tarjeta resta de la cuenta pagadora y no toca la tarjeta.
+ * - Transferencia manual o pago de tarjeta: `fromAccountId` resta el monto (o `fromAmount` si la cuenta de origen es de
+ *   otra moneda, p. ej. dólares pagados con quetzales; sin `fromAmount` no la afecta) y `toAccountId` suma
+ *   `toAmount ?? amount`. Un pago de tarjeta resta de la cuenta pagadora y no toca la tarjeta.
  */
 export function accountEffect(tx: Transaction, accId: string, opts: EffectOpts = {}): number {
   const amount = tx.amount;
@@ -70,7 +71,11 @@ export function accountEffect(tx: Transaction, accId: string, opts: EffectOpts =
   }
 
   let delta = 0;
-  if (tx.fromAccountId === accId && sameCurrency) delta -= amount;
+  if (tx.fromAccountId === accId) {
+    const fromAmount = tx.fromAmount;
+    if (sameCurrency) delta -= amount;
+    else if (typeof fromAmount === 'number' && isFinite(fromAmount) && fromAmount > 0) delta -= fromAmount;
+  }
   if (tx.toAccountId === accId && !(opts.isCard && tx.cardPayment)) {
     const toAmount = tx.toAmount;
     if (typeof toAmount === 'number' && isFinite(toAmount) && toAmount > 0) delta += toAmount;

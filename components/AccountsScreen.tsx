@@ -1037,7 +1037,10 @@ export default function AccountsScreen({
 
   const handleRegisterPayment = async (
     cardId: string, cutKey: string,
-    p: { amounts: { Q?: number; USD?: number }; fromAccountId?: string; date: Date },
+    p: {
+      amounts: { Q?: number; USD?: number }; fromAccountId?: string; date: Date;
+      fromAmounts?: { Q?: number; USD?: number }; linkOutIds?: { Q?: string; USD?: string };
+    },
   ) => {
     try {
       setTransactions(await StorageService.registerCardPayment({ cardId, cutKey, ...p }));
@@ -1588,6 +1591,9 @@ export default function AccountsScreen({
           onSelectCut={selectSheetCut}
           fromChoices={accounts.filter(a => a.isActive && a.type !== 'credit')}
           initialFromId={cardSheet.fromId}
+          transactions={transactions}
+          exchangeRate={settings.exchangeRate}
+          smsOn={smsOn}
           onSave={p => { void handleRegisterPayment(sheetCard.id, sheetStatement.cutKey, p); }}
           onClose={() => setCardSheet(null)}
         />

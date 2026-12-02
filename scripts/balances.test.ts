@@ -447,6 +447,45 @@ async function storageScenarios(): Promise<void> {
   check('storage: destino inválido no cambia el movimiento', same.find(t => t.id === 'inc')!.type === 'income');
   await StorageService.dismissTransferQuestion('inc');
   check('storage: descartar guarda la clave tq|id', (await StorageService.getDupIgnored()).includes('tq|inc'));
+
+  // D-5: registrar el pago unido a la salida SMS y deshacerlo al borrar el pago (cuenta manual en Q).
+  resetMemoryStorage();
+  const qm = acc('qm', { balanceMode: 'manual', balance: 1000, initialBalance: 1000 });
+  const visa = acc('visa', { type: 'credit', balanceMode: 'none', cutoffDay: 9, paymentDueDay: 2 });
+  const out: Transaction = {
+    id: 'sms_out', amount: 385, description: 'Transferencia', category: 'transfer', date: d(2026, 11, 20, 15).toISOString(),
+    type: 'expense', source: 'sms', currency: 'Q', accountId: 'qm', bank: 'BAC',
+  };
+  await StorageService.saveAccounts([qm, visa]);
+  await StorageService.saveTransactions([out]);
+  const reg = await StorageService.registerCardPayment({
+    cardId: 'visa', cutKey: '2026-11-09', amounts: { USD: 50 }, fromAccountId: 'qm', fromAmounts: { USD: 385 },
+    linkOutIds: { USD: 'sms_out' }, date: d(2026, 11, 20),
+  });
+  const payTx = reg.find(t => t.cardPayment)!;
+  check('storage D-5: el pago queda sin cuenta de origen y la salida unida', !payTx.fromAccountId && reg.find(t => t.id === 'sms_out')!.linkedCardPaymentId === payTx.id);
+  check('storage D-5: la cuenta manual baja una sola vez (385)', near((await StorageService.getAccounts()).find(a => a.id === 'qm')!.balance, 615));
+  const afterDel = await StorageService.deleteTransaction(payTx.id);
+  const outBack = afterDel.find(t => t.id === 'sms_out')!;
+  check('storage D-5: al borrar el pago la salida vuelve a ser gasto (por aclarar)', outBack.type === 'expense' && !outBack.linkedCardPaymentId && !outBack.transferPrev);
+  check('storage D-5: y la cuenta manual recupera los 385', near((await StorageService.getAccounts()).find(a => a.id === 'qm')!.balance, 1000));
+}
+
+// ─────────────────────────────────────────────────────────────
+// D-5: pagar dólares desde una cuenta en quetzales (fromAmount)
+// ─────────────────────────────────────────────────────────────
+{
+  const qAuto = acc('qa', { balanceMode: 'auto', initialBalance: 1000 });
+  const qMan = acc('qm', { balanceMode: 'manual', balance: 1000, initialBalance: 1000 });
+  const visa = acc('visa', { type: 'credit', balanceMode: 'none' });
+  const [withFrom] = buildCardPaymentTxs({ card: { id: 'visa', name: 'Visa' }, cutKey: '2026-11-09', amounts: { USD: 50 }, fromAccountId: 'qa', fromAmounts: { USD: 385 }, date: d(2026, 11, 20), idSeed: '1' });
+  check('D-5 (a): pago USD 50 con fromAmount 385 desde Q (auto) baja 385', near(deriveBalance(qAuto, [withFrom]), 615), String(deriveBalance(qAuto, [withFrom])));
+  const [noFrom] = buildCardPaymentTxs({ card: { id: 'visa', name: 'Visa' }, cutKey: '2026-11-09', amounts: { USD: 50 }, fromAccountId: 'qa', date: d(2026, 11, 20), idSeed: '2' });
+  check('D-5 (b): sin fromAmount baja 0 (igual que antes)', near(deriveBalance(qAuto, [noFrom]), 1000));
+  const [manPay] = buildCardPaymentTxs({ card: { id: 'visa', name: 'Visa' }, cutKey: '2026-11-09', amounts: { USD: 50 }, fromAccountId: 'qm', fromAmounts: { USD: 385 }, date: d(2026, 11, 20), idSeed: '3' });
+  const man = applyManualEffects([qMan, visa], [manPay]);
+  check('D-5 (c): cuenta manual en Q baja 385', near(man[0].balance, 615), String(man[0].balance));
+  check('D-5 (d): la tarjeta no cambia', man[1] === visa && accountEffect(manPay, 'visa', { currency: 'Q', isCard: true }) === 0);
 }
 
 storageScenarios()

@@ -7,8 +7,11 @@ import { applyTransferPair, clearPairIdOfPartner, revertTransferPair, transferPa
 import { merchantKey, merchantOfTransaction, sameMerchantTxIds, upsertMerchantRule } from './MerchantRules';
 import { incomeKeyOfTx, incomeOriginLabelOfTx, sameOriginTxIds, upsertIncomeRule } from './IncomeRules';
 import { planIncomeLinksUndo, planSmsUndo, planTransferPairsUndo } from './SmsUndoPlan';
-import { applyCardPaymentMatch, applyCardPaymentProposal, buildCardPaymentTxs, cardPaymentProposalKey, planCardPaymentsUndo } from './CardStatement';
-import type { CardPaymentMatch } from './CardStatement';
+import {
+  applyCardPaymentMatch, applyCardPaymentProposal, cardPaymentProposalKey, planCardPaymentsUndo, planRegisterCardPayment,
+  planUnlinkOutflowsOf,
+} from './CardStatement';
+import type { CardPaymentMatch, RegisterCardPaymentInput } from './CardStatement';
 import { applyManualEffects, balanceModeOf, planBalanceAnchorsUndo, planManualEffectsRevert, planSmsBalanceAnchors, withBalanceAnchor } from './Balances';
 import type { BalanceAnchorRecord } from './Balances';
 import { planAssignTransferDestination, planDismissTransferQuestion, planUndoTransferDestination, transferQuestionKey } from './TransferQuestions';
@@ -111,6 +114,10 @@ export interface Transaction {
   cardPayment?: { cardId: string; cutKey: string };
   /** Transferencia entre cuentas de distinta moneda: lo que recibió la cuenta destino (en SU moneda). */
   toAmount?: number;
+  /** Espejo de toAmount: lo que salió de la cuenta de ORIGEN, en SU moneda (p. ej. pagar dólares con quetzales). */
+  fromAmount?: number;
+  /** Salida SMS unida a un pago de tarjeta registrado a mano: id del pago (cardpay_*), para deshacer la unión. */
+  linkedCardPaymentId?: string;
   /** Saldo de la cuenta que trajo el SMS después de este movimiento (concilia el saldo automático). */
   smsBalance?: { amount: number; currency: Currency };
   /** La persona dijo que fue a otra persona / ingreso externo: cuenta como gasto o ingreso (ver SpendingRules). */
@@ -750,7 +757,24 @@ export const StorageService = {
     let updated = all.filter(t => t.id !== id);
     // Mitad de un par de transferencia: la otra queda neutra pero sin transferPairId (sin huérfanos).
     if (target?.transferPairId) updated = clearPairIdOfPartner(updated, target.transferPairId);
+    // Pago de tarjeta unido a una salida SMS (D-5): la salida vuelve a ser lo que era (queda «por aclarar»).
+    const unlinked = target?.cardPayment ? planUnlinkOutflowsOf(updated, target.id) : null;
+    if (unlinked && unlinked.restored.length > 0) updated = unlinked.txs;
     await this.saveTransactions(updated);
+    // Esa unión bajó una vez el saldo guardado de la cuenta manual de origen: se devuelve.
+    if (target && unlinked && unlinked.restored.length > 0) {
+      try {
+        let accounts = await this.getAccounts();
+        const before = accounts;
+        for (const out of unlinked.restored) {
+          accounts = planManualEffectsRevert(accounts, {
+            id: target.id, amount: out.amount, description: target.description, category: 'transfer', date: target.date,
+            type: 'transfer', source: 'manual', currency: out.currency, fromAccountId: out.accountId,
+          });
+        }
+        if (accounts !== before) await this.saveAccounts(accounts);
+      } catch { }
+    }
     // Una transferencia o pago de tarjeta hecho a mano ajustó el saldo guardado de las cuentas manuales: se devuelve.
     if (target) {
       try {
@@ -1696,19 +1720,14 @@ export const StorageService = {
    * 'auto' lo hace el saldo derivado (Balances.accountEffect); en 'none' no hay saldo. La tarjeta nunca cambia.
    * Devuelve la lista completa de movimientos.
    */
-  async registerCardPayment(p: {
-    cardId: string; cutKey: string; amounts: { Q?: number; USD?: number }; fromAccountId?: string; date: Date;
-  }): Promise<Transaction[]> {
+  async registerCardPayment(p: RegisterCardPaymentInput): Promise<Transaction[]> {
     const [accounts, txs] = await Promise.all([this.getAccounts(), this.getTransactions()]);
-    const card = accounts.find(a => a.id === p.cardId);
-    if (!card) return txs;
-    const news = buildCardPaymentTxs({
-      card, cutKey: p.cutKey, amounts: p.amounts, fromAccountId: p.fromAccountId, date: p.date, idSeed: String(Date.now()),
-    });
-    if (news.length === 0) return txs;
-    const next = [...news, ...txs];
+    // Plan puro (CardStatement.planRegisterCardPayment): pagos, fromAmounts y unión con la salida SMS (linkOutIds).
+    const plan = planRegisterCardPayment(txs, accounts, p, String(Date.now()));
+    if (plan.news.length === 0) return txs;
+    const next = plan.txs;
     await this.saveTransactions(next);
-    const adjusted = applyManualEffects(accounts, news);
+    const adjusted = applyManualEffects(accounts, plan.manualEffects);
     if (adjusted.some((a, i) => a !== accounts[i])) await this.saveAccounts(adjusted);
     return next;
   },

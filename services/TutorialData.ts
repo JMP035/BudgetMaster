@@ -1041,8 +1041,16 @@ export const TUTORIALS: Tutorial[] = [
                 emptyHint: 'Cuando una tarjeta tenga estado verás aquí sus botones.',
             },
             {
+                id: 'pt_4b', elementId: 'accounts_card_actions', screen: 'accounts', action: { id: 'accounts:setTab', arg: 'accounts' }, position: 'top', icon: 'swap-horizontal-outline', padding: 8, requires: 'credit_card',
+                title: '5. Dólares pagados con quetzales',
+                lead: 'El estado en dólares queda pagado en dólares, aunque el dinero salga de una cuenta en quetzales.',
+                description: '• Si pagas dólares desde una cuenta en quetzales, escribe en «Lo pagaste en quetzales» lo que salió de tu cuenta.\n• Si ya llegó el SMS de esa salida, se une solo.',
+                noSmsDescription: '• Si pagas dólares desde una cuenta en quetzales, escribe en «Lo pagaste en quetzales» lo que salió de tu cuenta: esa cuenta baja ese monto.',
+                emptyHint: 'Cuando una tarjeta tenga estado verás aquí sus botones.',
+            },
+            {
                 id: 'pt_5', elementId: 'accounts_card_statement', screen: 'accounts', action: { id: 'accounts:setTab', arg: 'accounts' }, position: 'top', icon: 'shield-checkmark-outline', padding: 8, requires: 'credit_card',
-                title: '5. No es un gasto nuevo',
+                title: '6. No es un gasto nuevo',
                 lead: 'Pagar la tarjeta es una transferencia de tu cuenta a la tarjeta: no suma a tus gastos del período ni se cuenta dos veces, porque cada compra ya contó cuando la hiciste con la tarjeta.',
                 description: 'Al pagar todo, el estado queda «Pagado»; si pasa la fecha límite sin pagar, «Vencido».',
                 emptyHint: 'Cuando una tarjeta tenga estado verás aquí si está pagado o vencido.',

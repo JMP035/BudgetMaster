@@ -581,6 +581,8 @@ export function buildCardPaymentTxs(opts: {
   cutKey: string;
   amounts: { Q?: number; USD?: number };
   fromAccountId?: string;
+  /** Lo que salió de la cuenta de origen por cada moneda del pago (en la moneda de esa cuenta). */
+  fromAmounts?: { Q?: number; USD?: number };
   date: Date;
   idSeed: string;
 }): Transaction[] {
@@ -601,10 +603,113 @@ export function buildCardPaymentTxs(opts: {
       toAccountId: opts.card.id,
       cardPayment: { cardId: opts.card.id, cutKey: opts.cutKey },
     };
-    if (opts.fromAccountId) tx.fromAccountId = opts.fromAccountId;
+    if (opts.fromAccountId) {
+      tx.fromAccountId = opts.fromAccountId;
+      const fa = opts.fromAmounts?.[cur];
+      if (typeof fa === 'number' && isFinite(fa) && fa > 0) tx.fromAmount = round2(fa);
+    }
     out.push(tx);
   }
   return out;
+}
+
+/**
+ * Salida SMS de la cuenta de origen que es el mismo pago registrado a mano (D-5): misma cuenta y moneda, monto ±0.01 y
+ * a 36 h o menos de `date`. Si hay varias, la más cercana. null si no hay. No toma las marcadas «a otra persona».
+ */
+export function findOutflowForManualPayment(
+  txs: Transaction[], fromAccountId: string, currency: Currency, amount: number, date: Date,
+): Transaction | null {
+  const tms = date.getTime();
+  if (!(amount > 0) || isNaN(tms)) return null;
+  let best: Transaction | null = null;
+  let bestGap = Infinity;
+  for (const t of txs) {
+    if (t.source !== 'sms' || !isPayOutflow(t) || t.transferExternal || t.accountId !== fromAccountId) continue;
+    if ((t.currency ?? 'Q') !== currency || Math.abs(t.amount - amount) > PROPOSAL_TOLERANCE + 1e-9) continue;
+    const gap = Math.abs(Date.parse(t.date) - tms);
+    if (!isFinite(gap) || gap > WINDOW_MS) continue;
+    if (gap < bestGap) { best = t; bestGap = gap; }
+  }
+  return best;
+}
+
+export interface RegisterCardPaymentInput {
+  cardId: string;
+  cutKey: string;
+  amounts: { Q?: number; USD?: number };
+  fromAccountId?: string;
+  /** Lo que salió de la cuenta de origen por cada moneda del pago (si es de otra moneda). */
+  fromAmounts?: { Q?: number; USD?: number };
+  /** Salida SMS que es el mismo pago, por moneda del pago: se une en vez de descontar dos veces. */
+  linkOutIds?: { Q?: string; USD?: string };
+  date: Date;
+}
+
+/**
+ * Plan puro de «Registrar pago»: los movimientos de pago (uno por moneda) y, si hay salidas SMS que son el mismo pago
+ * (`linkOutIds`), las une: la salida queda neutra (type 'transfer', `transferPrev`, fromAccountId = su cuenta, SIN
+ * toAccountId ni cardPayment, con `linkedCardPaymentId`) y el pago de esa moneda va SIN fromAccountId (el descuento lo
+ * hace la salida). `manualEffects` son los movimientos (reales o virtuales) que deben aplicarse a las cuentas de saldo
+ * manual: así la cuenta baja UNA sola vez en cualquier modo.
+ */
+export function planRegisterCardPayment(
+  txs: Transaction[], accounts: Account[], p: RegisterCardPaymentInput, idSeed: string,
+): { txs: Transaction[]; news: Transaction[]; manualEffects: Transaction[] } {
+  const card = accounts.find(a => a.id === p.cardId);
+  if (!card) return { txs, news: [], manualEffects: [] };
+  const news = buildCardPaymentTxs({
+    card, cutKey: p.cutKey, amounts: p.amounts, fromAccountId: p.fromAccountId, fromAmounts: p.fromAmounts, date: p.date, idSeed,
+  });
+  if (news.length === 0) return { txs, news, manualEffects: [] };
+  const links = new Map<string, Transaction>(); // id de la salida → pago de esa moneda
+  const manualEffects: Transaction[] = [];
+  const finalNews = news.map(pay => {
+    const outId = p.linkOutIds?.[pay.currency as 'Q' | 'USD'];
+    const out = outId ? txs.find(t => t.id === outId) : undefined;
+    if (!out || !p.fromAccountId || !isPayOutflow(out) || out.accountId !== p.fromAccountId || links.has(out.id)) {
+      manualEffects.push(pay);
+      return pay;
+    }
+    const { fromAccountId: _f, fromAmount: _fa, ...rest } = pay;
+    const unlinked: Transaction = rest;
+    links.set(out.id, unlinked);
+    // La salida SMS no mueve el saldo guardado de una cuenta manual: el pago sí debe hacerlo (una vez).
+    manualEffects.push({
+      id: pay.id, amount: out.amount, description: pay.description, category: 'transfer', date: pay.date,
+      type: 'transfer', source: 'manual', currency: out.currency, fromAccountId: out.accountId,
+    });
+    return unlinked;
+  });
+  const linked = txs.map(t => {
+    const pay = links.get(t.id);
+    if (!pay) return t;
+    return {
+      ...t,
+      type: 'transfer' as const,
+      category: 'transfer',
+      transferPrev: { type: t.type, category: t.category },
+      fromAccountId: t.accountId,
+      linkedCardPaymentId: pay.id,
+    };
+  });
+  return { txs: [...finalNews, ...linked], news: finalNews, manualEffects };
+}
+
+/**
+ * Al borrar un pago de tarjeta (cardpay_*): la salida SMS que estaba unida a él vuelve a su tipo y categoría
+ * (transferPrev) y pierde transferPrev, fromAccountId y linkedCardPaymentId (vuelve a quedar «por aclarar»).
+ */
+export function planUnlinkOutflowsOf(txs: Transaction[], payId: string): { txs: Transaction[]; restored: Transaction[] } {
+  const restored: Transaction[] = [];
+  const next = txs.map(t => {
+    if (t.linkedCardPaymentId !== payId) return t;
+    const { transferPrev, fromAccountId: _f, linkedCardPaymentId: _l, ...rest } = t;
+    const back: Transaction = transferPrev ? { ...rest, type: transferPrev.type, category: transferPrev.category } : rest;
+    restored.push(back);
+    return back;
+  });
+  return { txs: restored.length > 0 ? next : txs, restored };
 }
 
 /**

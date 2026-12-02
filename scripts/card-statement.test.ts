@@ -5,9 +5,11 @@ process.env.TZ = 'America/Guatemala';
 import {
   applyCardPaymentMatch, applyCardPaymentProposal, buildCardPaymentTxs, cardPaymentProposalKey, cutFromKey, cutKeyOf,
   debtsNotInFixed, liveCardPaymentProposals, matchCardPaymentSms, matchOutflowToCardPayment, planCardPaymentsUndo,
-  cardDebtSummary, defaultPayableCutKey, payableStatements, proposeCardPayment, scheduledDebts, statementFor, sumDebts,
+  cardDebtSummary, defaultPayableCutKey, findOutflowForManualPayment, payableStatements, planRegisterCardPayment,
+  planUnlinkOutflowsOf, proposeCardPayment, scheduledDebts, statementFor, sumDebts,
 } from '../services/CardStatement';
 import { isTransferLike, buildPeriodBreakdown } from '../services/BudgetBreakdown';
+import { applyManualEffects, deriveBalance } from '../services/Balances';
 import { sumByCurrency } from '../services/CardCycle';
 import { planSmsUndo } from '../services/SmsUndoPlan';
 import type { Account, CreditInstallment, SmsBatchRecord, Transaction } from '../services/storage';
@@ -370,6 +372,58 @@ const NOW = d(2026, 11, 12);
     && payableStatements(c1, userCycle(), [], NOW, 1)[0].cutKey === '2026-11-09');
   const none = payableStatements(c1, [], [], NOW);
   check('payable: sin deuda sale solo el más reciente', none.length === 1 && defaultPayableCutKey(none) === '2026-11-09');
+}
+
+// ─────────────────────────────────────────────────────────────
+// D-5: «Lo pagaste en quetzales» y unión con la salida SMS
+// ─────────────────────────────────────────────────────────────
+{
+  const qBank = { ...bank('bq'), currency: 'Q' as const, balanceMode: 'auto' as const, initialBalance: 1000 };
+  const pays = buildCardPaymentTxs({ card: c1, cutKey: '2026-11-09', amounts: { Q: 100, USD: 50 }, fromAccountId: 'bq', fromAmounts: { USD: 385 }, date: d(2026, 11, 20), idSeed: 'f' });
+  const pq = pays.find(t => t.currency === 'Q')!;
+  const pu = pays.find(t => t.currency === 'USD')!;
+  check('fromAmounts: el pago USD lleva fromAmount, el de Q no', pu.fromAmount === 385 && pq.fromAmount === undefined);
+  const withUsdCharge = [...userCycle(), ...pays];
+  check('fromAmounts: el estado sigue contando paid.USD = 50', statementFor(c1, withUsdCharge, [], NOW).paid.USD === 50);
+
+  const smsOut = tx('out385', d(2026, 11, 20, 15), 385, { source: 'sms', category: 'transfer', accountId: 'bq', bank: 'BAC' });
+  const other = tx('outX', d(2026, 11, 20, 15), 385, { source: 'sms', category: 'transfer', accountId: 'otra', bank: 'BAC' });
+  const found = findOutflowForManualPayment([other, smsOut], 'bq', 'Q', 385, d(2026, 11, 20));
+  check('unión (a): encuentra la salida de Q385 para un pago USD con fromAmount 385', found?.id === 'out385');
+  check('unión (b): no encuentra una salida de otra cuenta', findOutflowForManualPayment([other], 'bq', 'Q', 385, d(2026, 11, 20)) === null);
+  check('unión: fuera de 36 h no', findOutflowForManualPayment([smsOut], 'bq', 'Q', 385, d(2026, 11, 23)) === null);
+  check('unión: monto distinto no', findOutflowForManualPayment([smsOut], 'bq', 'Q', 380, d(2026, 11, 20)) === null);
+
+  // (c) plan de registro con la unión: la cuenta auto baja UNA sola vez.
+  const accts = [c1, qBank];
+  const plan = planRegisterCardPayment([smsOut], accts, {
+    cardId: 'c1', cutKey: '2026-11-09', amounts: { USD: 50 }, fromAccountId: 'bq', fromAmounts: { USD: 385 },
+    linkOutIds: { USD: 'out385' }, date: d(2026, 11, 20),
+  }, 's1');
+  const pay = plan.news[0];
+  const linkedOut = plan.txs.find(t => t.id === 'out385')!;
+  check('unión (c): el pago va sin cuenta de origen (la salida descuenta)', !!pay && !pay.fromAccountId && pay.fromAmount === undefined && pay.cardPayment?.cutKey === '2026-11-09');
+  check('unión (c): la salida queda neutra, sin tarjeta ni cardPayment, con su vínculo', linkedOut.type === 'transfer' && linkedOut.transferPrev?.type === 'expense'
+    && linkedOut.fromAccountId === 'bq' && !linkedOut.toAccountId && !linkedOut.cardPayment && linkedOut.linkedCardPaymentId === pay.id);
+  const derived = deriveBalance(qBank, plan.txs);
+  check('unión (c): la cuenta auto baja una sola vez (385)', Math.abs(derived - 615) < 0.005, String(derived));
+  check('unión (c): el estado cuenta el pago USD una vez', statementFor(c1, [...userCycle(), ...plan.txs], [], NOW).paid.USD === 50);
+  check('unión (c): la salida unida ya no es gasto ni «por aclarar»', isTransferLike(linkedOut));
+  const manualEff = applyManualEffects([{ ...qBank, balanceMode: 'manual', balance: 1000 }], plan.manualEffects);
+  check('unión (c): una cuenta manual también baja una vez (efecto virtual)', manualEff[0].balance === 615, String(manualEff[0].balance));
+  const noLink = planRegisterCardPayment([smsOut], accts, {
+    cardId: 'c1', cutKey: '2026-11-09', amounts: { USD: 50 }, fromAccountId: 'bq', fromAmounts: { USD: 385 }, date: d(2026, 11, 20),
+  }, 's2');
+  check('sin unión: el pago lleva la cuenta y fromAmount; la salida no cambia', noLink.news[0].fromAccountId === 'bq' && noLink.news[0].fromAmount === 385
+    && noLink.txs.find(t => t.id === 'out385')!.type === 'expense');
+
+  // Deshacer la unión al borrar el pago.
+  const afterDelete = plan.txs.filter(t => t.id !== pay.id);
+  const un = planUnlinkOutflowsOf(afterDelete, pay.id);
+  const back = un.txs.find(t => t.id === 'out385')!;
+  check('deshacer: la salida vuelve a su tipo y categoría', un.restored.length === 1 && back.type === 'expense' && back.category === 'transfer'
+    && !back.transferPrev && !back.fromAccountId && !back.linkedCardPaymentId);
+  check('deshacer: sin vínculo no cambia nada', planUnlinkOutflowsOf(afterDelete, 'otro').txs === afterDelete);
 }
 
 // ─────────────────────────────────────────────────────────────
