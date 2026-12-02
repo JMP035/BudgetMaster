@@ -130,6 +130,7 @@ function TabBar({ tab, showAI, onSwitch, onToggleAI }: TabBarProps) {
 // APP CONTENT
 // ─────────────────────────────────────────────────────────────
 function AppContent() {
+  const insets = useSafeAreaInsets();
   const [tab, setTab] = useState<Tab>("dashboard");
   const [showSplash, setShowSplash] = useState(true);
   const [txs, setTxs] = useState<Transaction[]>([]);
@@ -734,6 +735,10 @@ function AppContent() {
           requirementFacts={requirementFacts}
           onFulfillRequirement={handleFulfillRequirement}
         />
+
+        {/* FRANJA bajo la hora y la batería: tapa lo que se desplaza por debajo (también sobre Cuentas, que va
+            con zIndex/elevation 50). El tutorial (zIndex/elevation 9999) sigue encima. */}
+        <View pointerEvents="none" style={[s.statusScrim, { height: insets.top }]} />
       </View>
     </TutorialMenuProvider>
   );
@@ -759,6 +764,17 @@ export default function Index() {
 // ─────────────────────────────────────────────────────────────
 const s = StyleSheet.create({
   root: { flex: 1, backgroundColor: C.bgDeep },
+  statusScrim: {
+    position: "absolute",
+    top: 0,
+    left: 0,
+    right: 0,
+    zIndex: 60,
+    elevation: 60,
+    backgroundColor: C.bgDeep,
+    borderBottomWidth: StyleSheet.hairlineWidth,
+    borderBottomColor: C.glassBorder,
+  },
   content: { flex: 1 },
 });
 

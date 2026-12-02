@@ -31,7 +31,7 @@ import { InlineNotice } from "./InlineNotice";
 import { ScreenHeader } from "./ScreenHeader";
 import { useKeyboardHeight } from "./useKeyboardHeight";
 import Money from "./Money";
-import { formatMoney } from "../services/format";
+import { formatMoney, shortDateLabel } from "../services/format";
 import {
     CategoryBreakdown, buildPeriodBreakdown, currencyNoun, foreignTotalsOf, formatShortDay, uncoveredCategories
 } from "../services/BudgetBreakdown";
@@ -320,7 +320,7 @@ function PaidDateSheet({ expenseName, initial, minDate, onConfirm, onCancel }: {
     // Sin fechas futuras: el tope es el final de hoy.
     const maxDate = new Date();
     maxDate.setHours(23, 59, 59, 999);
-    const dateLabel = picked.toLocaleDateString("es-GT", { weekday: "short", day: "2-digit", month: "long", year: "numeric" });
+    const dateLabel = shortDateLabel(picked);
     const toNoon = (d: Date) => new Date(d.getFullYear(), d.getMonth(), d.getDate(), 12, 0, 0, 0);
 
     return (
@@ -348,7 +348,7 @@ function PaidDateSheet({ expenseName, initial, minDate, onConfirm, onCancel }: {
             >
                 <GlassBackground radius={12} blur={false} />
                 <Ionicons name="calendar-outline" size={18} color={C.primaryLight} style={{ marginRight: 10 }} />
-                <Text style={[md.dateTxt, { textTransform: "capitalize" }]}>{dateLabel}</Text>
+                <Text style={md.dateTxt}>{dateLabel}</Text>
                 <Ionicons name="chevron-down" size={16} color={C.textSub} />
             </TouchableOpacity>
             <Text style={md.hint}>Solo fechas de este período (desde el {formatShortDay(minDate)}) y nunca futuras.</Text>

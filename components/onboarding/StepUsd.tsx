@@ -44,7 +44,7 @@ export default function StepUsd({ draft, onChange, rate }: StepProps & { rate: R
             )}
 
             <ChipRow style={{ marginTop: 16 }}>
-                <Chip label="Automático (Banguat)" selected={usd.mode === "auto"} onPress={() => setMode("auto")} />
+                <Chip label="Automático" selected={usd.mode === "auto"} onPress={() => setMode("auto")} />
                 <Chip label="Fijo" selected={usd.mode === "manual"} onPress={() => setMode("manual")} />
             </ChipRow>
 

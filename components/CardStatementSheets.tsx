@@ -8,7 +8,7 @@ import { balanceModeOf } from "../services/Balances";
 import type { Account } from "../services/storage";
 import type { CardStatement } from "../services/CardStatement";
 import { formatShortDay } from "../services/BudgetBreakdown";
-import { formatMoney } from "../services/format";
+import { formatMoney, shortDateLabel } from "../services/format";
 import { GlassBackground } from "./GlassCard";
 import { GlassButton } from "./GlassButton";
 import { GlassSheet } from "./GlassSheet";
@@ -166,7 +166,7 @@ export function CardPaymentSheet({ card, statement, statements, onSelectCut, fro
     const [error, setError] = useState("");
     const maxDate = new Date();
     maxDate.setHours(23, 59, 59, 999);
-    const dateLabel = date.toLocaleDateString("es-GT", { weekday: "short", day: "2-digit", month: "long", year: "numeric" });
+    const dateLabel = shortDateLabel(date);
     const toNoon = (d: Date) => new Date(d.getFullYear(), d.getMonth(), d.getDate(), 12, 0, 0, 0);
 
     const handleSave = () => {
@@ -241,7 +241,7 @@ export function CardPaymentSheet({ card, statement, statements, onSelectCut, fro
             >
                 <GlassBackground radius={12} blur={false} />
                 <Ionicons name="calendar-outline" size={18} color={C.primaryLight} style={{ marginRight: 10 }} />
-                <Text style={[st.dateTxt, { textTransform: "capitalize" }]}>{dateLabel}</Text>
+                <Text style={st.dateTxt}>{dateLabel}</Text>
                 <Ionicons name="chevron-down" size={16} color={C.textSub} />
             </TouchableOpacity>
             {showPicker && Platform.OS === "android" && (

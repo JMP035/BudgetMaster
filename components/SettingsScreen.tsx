@@ -891,7 +891,7 @@ export default function SettingsScreen({ settings, onSave, onClearAll, focusSect
                     onLayoutY={trackY("rate")}
                     icon="swap-horizontal-outline"
                     title="Tipo de Cambio USD → Q"
-                    description="Se actualiza automáticamente desde el Banco de Guatemala. También puedes editarlo manualmente."
+                    description="Se actualiza solo cada 6 horas: primero lo intenta con el Banco de Guatemala y, si no responde, usa un servicio de mercado. Abajo ves de dónde vino. También puedes escribirlo a mano."
                 >
                     <View style={s.rateRow}>
                         <View style={[s.inputRow, { flex: 1 }]}>
@@ -939,7 +939,7 @@ export default function SettingsScreen({ settings, onSave, onClearAll, focusSect
                     )}
                     {!!rateNotice && <InlineNotice variant={rateNotice.variant} text={rateNotice.text} style={{ marginTop: 10 }} />}
                     {rateMode === 'auto' && (
-                        <Text style={s.hint}>Se renueva automáticamente cada 6 horas desde el Banguat o mercado internacional.</Text>
+                        <Text style={s.hint}>Se renueva cada 6 horas: Banguat o, si no responde, un servicio de mercado.</Text>
                     )}
                 </Section>
 
@@ -1062,6 +1062,7 @@ export default function SettingsScreen({ settings, onSave, onClearAll, focusSect
                         onPress={handleSave}
                         style={s.saveBtn}
                     />
+                    <Text style={s.hint}>El ciclo de pago se guarda con su propio botón y el interruptor de SMS al instante; lo demás se guarda aquí.</Text>
                 </View>
 
                 {/* ZONA DE PELIGRO */}

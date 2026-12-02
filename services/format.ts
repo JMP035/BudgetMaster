@@ -1,5 +1,6 @@
 // Formateo de importes unificado. Módulo puro: sin AsyncStorage ni react-native.
-// No usa Intl ni toLocaleString (Hermes no los soporta de forma consistente).
+// Los importes no usan Intl ni toLocaleString (Hermes no los soporta de forma consistente). Las fechas
+// (shortDateLabel / longDateLabel) usan toLocaleDateString igual que ya lo hacía DateField.
 
 // USD se muestra como "$" (igual que el campo de equivalente en Ajustes).
 export const CURRENCY_DISPLAY: Record<string, string> = { Q: "Q", USD: "$", EUR: "€", "£": "£" };
@@ -42,4 +43,18 @@ export function greetingFor(d: Date): string {
     if (h < 12) return "Buenos días";
     if (h < 19) return "Buenas tardes";
     return "Buenas noches";
+}
+
+function capitalizeFirst(s: string): string {
+    return s.charAt(0).toUpperCase() + s.slice(1);
+}
+
+/** «Mié, 25 nov 2026»: fecha corta con mayúscula solo en la primera letra (no «25 De Noviembre»). */
+export function shortDateLabel(d: Date): string {
+    return capitalizeFirst(d.toLocaleDateString("es-GT", { weekday: "short", day: "numeric", month: "short", year: "numeric" }));
+}
+
+/** «Miércoles, 25 de noviembre de 2026»: fecha larga con mayúscula solo en la primera letra. */
+export function longDateLabel(d: Date): string {
+    return capitalizeFirst(d.toLocaleDateString("es-GT", { weekday: "long", day: "numeric", month: "long", year: "numeric" }));
 }

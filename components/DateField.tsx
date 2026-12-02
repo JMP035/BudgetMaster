@@ -4,6 +4,7 @@ import DateTimePicker from "@react-native-community/datetimepicker";
 import { Ionicons } from "@expo/vector-icons";
 import { C } from "../theme";
 import { GlassBackground } from "./GlassCard";
+import { shortDateLabel } from "../services/format";
 
 /** Una fecha al mediodía local (la hora no importa: evita saltos de día por zona horaria). */
 export function noonOf(d: Date): Date {
@@ -18,8 +19,7 @@ export function DateField({ label, value, onChange }: { label: string; value: Da
     const [showPicker, setShowPicker] = useState(false);
     const maxDate = new Date();
     maxDate.setHours(23, 59, 59, 999);
-    const rawLabel = value.toLocaleDateString("es-GT", { weekday: "short", day: "numeric", month: "short", year: "numeric" });
-    const dateLabel = rawLabel.charAt(0).toUpperCase() + rawLabel.slice(1);
+    const dateLabel = shortDateLabel(value);
 
     return (
         <View>

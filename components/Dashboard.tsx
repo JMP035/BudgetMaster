@@ -1516,7 +1516,7 @@ const s = StyleSheet.create({
     widgetBadge: { paddingHorizontal: 8, paddingVertical: 4, borderRadius: 8 },
     widgetBadgeTxt: { fontSize: 12, fontWeight: "800" },
     widgetItem: { flexDirection: "row", alignItems: "center", paddingVertical: 6 },
-    widgetItemTxt: { flex: 1, color: C.text, fontSize: 13, fontWeight: "600" },
+    widgetItemTxt: { flex: 1, flexShrink: 1, marginRight: 8, color: C.text, fontSize: 13, fontWeight: "600" },
     widgetItemAmt: { color: C.textPrimary, fontSize: 13, fontWeight: "800", marginRight: 8 },
     widgetItemDay: { color: C.textMuted, fontSize: 11 },
     widgetMore: { color: C.primaryLight, fontSize: 12, fontWeight: "700", marginTop: 6, textAlign: "right" },

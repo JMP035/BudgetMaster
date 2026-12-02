@@ -28,7 +28,7 @@ import { defaultPayableCutKey, payableStatements, statementFor } from "../servic
 import type { StatementStatus } from "../services/CardStatement";
 import { formatShortDay } from "../services/BudgetBreakdown";
 import { isSmsFeatureOn } from "../services/features";
-import { formatMoney } from "../services/format";
+import { formatMoney, formatNumber } from "../services/format";
 import { C } from "../theme";
 import { GlassBackground, GlassCard } from "./GlassCard";
 import { useGlassDialog } from "./GlassDialogProvider";
@@ -794,7 +794,7 @@ function TransferModal({ accounts, transactions, settings, smsOn, onSave, onPayC
                 />
               </View>
               <Text style={[md.hint, { marginTop: 8 }]}>
-                Sugerido con el tipo de cambio de Ajustes (Q {settings.exchangeRate}/USD). Si tu banco aplicó otro, escribe lo que realmente recibió.
+                Sugerido con el tipo de cambio de Ajustes (Q {formatNumber(settings.exchangeRate, 2)}/USD). Si tu banco aplicó otro, escribe lo que realmente recibió.
               </Text>
             </View>
           )}
@@ -1174,7 +1174,7 @@ export default function AccountsScreen({
               <View style={s.summaryDivider} />
               <View style={s.summaryItem}>
                 <Text style={s.summaryLbl} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.7} maxFontSizeMultiplier={1.2}>TIPO CAMBIO</Text>
-                <Text style={[s.summaryVal, { color: C.textSub, fontSize: 13 }]}>Q {settings.exchangeRate}/USD</Text>
+                <Text style={[s.summaryVal, { color: C.textSub, fontSize: 13 }]}>Q {formatNumber(settings.exchangeRate, 2)}/USD</Text>
               </View>
             </View>
           )}
@@ -1263,7 +1263,7 @@ export default function AccountsScreen({
                       </View>
                       <View style={{ flex: 1, minWidth: 0 }}>
                         <View style={s.nameRow}>
-                          <Text style={s.accName} numberOfLines={1}>{acc.name}</Text>
+                          <Text style={s.accName} numberOfLines={2}>{acc.name}</Text>
                           {acc.bankName && (
                             <View style={[s.bankBadge, { backgroundColor: acc.color + '22' }]}>
                               <Text style={[s.bankBadgeTxt, { color: acc.color }]}>{acc.bankName}</Text>

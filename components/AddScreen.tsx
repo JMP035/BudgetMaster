@@ -18,7 +18,7 @@ import { ScreenHeader } from "./ScreenHeader";
 import { HelpButton } from "./HelpButton";
 import { useKeyboardHeight } from "./useKeyboardHeight";
 import { NewCategorySheet } from "./NewCategorySheet";
-import { formatMoney } from "../services/format";
+import { formatMoney, shortDateLabel } from "../services/format";
 import { isSmsFeatureOn } from "../services/features";
 
 interface Props {
@@ -164,7 +164,7 @@ export default function AddScreen({ onAdd, settings, accounts = [] }: Props) {
     };
 
     const pickerValue = parseDateOnly(dateStr) ?? new Date();
-    const dateLabel = pickerValue.toLocaleDateString("es-GT", { weekday: "short", day: "2-digit", month: "long", year: "numeric" });
+    const dateLabel = shortDateLabel(pickerValue);
 
     return (
         <KeyboardAvoidingView behavior="padding" style={{ flex: 1 }}>
@@ -173,7 +173,7 @@ export default function AddScreen({ onAdd, settings, accounts = [] }: Props) {
                 {/* HEADER */}
                 <ScreenHeader
                     title="Nueva Transacción"
-                    compact
+                    subtitle="Anota un gasto o un ingreso"
                     headerRef={headerRef}
                     right={
                         <>
@@ -271,7 +271,6 @@ export default function AddScreen({ onAdd, settings, accounts = [] }: Props) {
                                 placeholder="0.00"
                                 placeholderTextColor={C.textMuted}
                                 keyboardType="decimal-pad"
-                                autoFocus
                             />
                         </View>
                     </GlassCard>
@@ -330,7 +329,7 @@ export default function AddScreen({ onAdd, settings, accounts = [] }: Props) {
                                 style={s.txtInput}
                                 value={desc}
                                 onChangeText={setDesc}
-                                placeholder="Ej: Almuerzo, Uber, Salario, Netflix..."
+                                placeholder="Ej: Almuerzo, Uber…"
                                 placeholderTextColor={C.textMuted}
                                 maxLength={80}
                             />
@@ -423,7 +422,7 @@ const s = StyleSheet.create({
     cur: { color: C.textSub, fontSize: 24, fontWeight: "600", marginRight: 8 },
     amtInput: { flex: 1, fontSize: 44, fontWeight: "900", height: 80 },
     dateRow: { flexDirection: "row", alignItems: "center", gap: 10, backgroundColor: C.glassInput, borderWidth: 1, borderColor: C.glassInputBorder, borderRadius: 12, paddingHorizontal: 12, paddingVertical: 12 },
-    dateTxt: { flex: 1, color: C.text, fontSize: 15, fontWeight: "600", textTransform: "capitalize" },
+    dateTxt: { flex: 1, color: C.text, fontSize: 15, fontWeight: "600" },
     iosPickerWrap: { marginTop: 8 },
     iosPickerDone: { alignSelf: "flex-end", paddingHorizontal: 16, paddingVertical: 8 },
     iosPickerDoneTxt: { color: C.primaryLight, fontWeight: "800" },

@@ -2,7 +2,7 @@ process.env.TZ = 'America/Guatemala';
 // Pruebas de los ayudantes de texto de services/format.ts (plural, saludo según la hora y, más abajo, fechas).
 //   npm run test:format   →   sucrase-node scripts/format.test.ts
 
-import { formatMoney, formatNumber, greetingFor, plural } from '../services/format';
+import { formatMoney, formatNumber, greetingFor, longDateLabel, plural, shortDateLabel } from '../services/format';
 
 let failures = 0;
 let checks = 0;
@@ -47,6 +47,21 @@ console.log('formatMoney');
   eq('2 decimales en la tasa', formatNumber(7.64044, 2), '7.64');
   eq('USD con $', formatMoney(18, 'USD'), '$ 18.00');
   eq('negativo con signo', formatMoney(-50, 'Q', { decimals: 0 }), '-Q 50');
+}
+
+// ═════════════ Fechas (C4: sin «25 De Noviembre De 2026») ═════════════
+console.log('fechas');
+{
+  const d = new Date(2026, 10, 25);
+  const sh = shortDateLabel(d);
+  check('corta: empieza con mayúscula', sh.charAt(0) === sh.charAt(0).toUpperCase() && /^\p{Lu}/u.test(sh), sh);
+  check('corta: no contiene « De »', sh.indexOf(' De ') < 0, sh);
+  check('corta: trae el día y el año', sh.indexOf('25') >= 0 && sh.indexOf('2026') >= 0, sh);
+  check('corta: el mes queda en minúscula', !/Nov/.test(sh), sh);
+  const lg = longDateLabel(d);
+  check('larga: empieza con mayúscula', /^\p{Lu}/u.test(lg), lg);
+  check('larga: no contiene « De »', lg.indexOf(' De ') < 0, lg);
+  check('larga: mes completo en minúscula', lg.indexOf('noviembre') >= 0, lg);
 }
 
 console.log(`\n${checks} comprobaciones, ${failures} fallos`);

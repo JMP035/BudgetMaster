@@ -6,6 +6,7 @@ import {
 import { Account, CreditInstallment, Currency, FixedExpense, IncomeSource, StorageService, Transaction, UserSettings } from "../services/storage";
 import { matchIncome } from "../services/IncomeSources";
 import { balanceModeOf } from "../services/Balances";
+import { longDateLabel } from "../services/format";
 import { sanitizePayRules, ymd } from "../services/PayCalendar";
 import { storedToLocalDate } from "../services/FixedCycle";
 import { classifyBankSms, maskSmsForDiagnostics } from "../services/BankSmsParser";
@@ -358,7 +359,7 @@ function DetailModal({ tx, settings, smsOn, transactions, accounts, fixedExpense
                         tone={tx.type === 'income' ? 'income' : 'expense'}
                     />
                     <Text style={m.date}>
-                        {new Date(tx.date).toLocaleDateString("es-GT", { weekday: "long", day: "2-digit", month: "long", year: "numeric" })}
+                        {longDateLabel(new Date(tx.date))}
                     </Text>
                 </View>
             </View>
@@ -655,9 +656,13 @@ function DetailModal({ tx, settings, smsOn, transactions, accounts, fixedExpense
                         <Text style={m.hint}>El mensaje trae: {hintLabel}</Text>
                     )}
                     <Text style={m.hint}>
-                        {accountId !== null && accounts.some(a => a.id === accountId && balanceModeOf(a) === "auto")
-                            ? "Esta cuenta lleva su saldo automático: el movimiento lo suma o lo resta solo."
-                            : "Este movimiento no cambia el saldo de la cuenta: aquí la cuenta solo organiza tus movimientos."}
+                        {(() => {
+                            const acc = accountId !== null ? accounts.find(a => a.id === accountId) : undefined;
+                            if (!acc) return "Sin cuenta, el movimiento no cambia ningún saldo.";
+                            if (acc.type === "credit") return "Este gasto cuenta en el ciclo de la tarjeta (su «Ciclo abierto» y su estado). Las tarjetas no llevan saldo.";
+                            if (balanceModeOf(acc) === "auto") return "Esta cuenta lleva su saldo automático: el movimiento lo suma o lo resta solo.";
+                            return "Esta cuenta no lleva saldo automático: el movimiento solo queda ordenado en ella.";
+                        })()}
                     </Text>
                 </View>
             )}
@@ -1101,7 +1106,7 @@ const s = StyleSheet.create({
 const m = StyleSheet.create({
     header: { flexDirection: "row", alignItems: "center", marginBottom: 12 },
     catIcon: { width: 56, height: 56, borderRadius: 16, borderWidth: 1.5, alignItems: "center", justifyContent: "center" },
-    date: { color: C.textSub, fontSize: 12, marginTop: 2, textTransform: "capitalize" },
+    date: { color: C.textSub, fontSize: 12, marginTop: 2 },
     infoRow: { flexDirection: "row", alignItems: "center", paddingVertical: 10, borderBottomWidth: 1, borderBottomColor: C.separator },
     infoIcon: { marginRight: 10 },
     infoLabel: { color: C.textSub, fontSize: 13, flex: 1 },

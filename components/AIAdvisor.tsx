@@ -586,8 +586,8 @@ export default function AIAdvisor(props: Props) {
                 />
             </View>
 
-            {/* AVISO sin API Key */}
-            {!hasApiKey && (
+            {/* AVISO sin API Key: solo hasta que la persona escribe su primera consulta */}
+            {!hasApiKey && !messages.some(msg => msg.role === "user") && (
                 <InlineNotice
                     variant="info"
                     icon="shield-checkmark-outline"
