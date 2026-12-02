@@ -3,7 +3,7 @@
 Para: quien prueba la app en su teléfono Android (sin conocimientos técnicos).
 Objetivo: comprobar, función por función, que todo sirve antes de escribir el manual de usuario.
 
-Revisado contra el código de BudgetMaster 1.0.0 el 18 de noviembre de 2026. Contiene **P-01 y las pruebas T-01 a T-123** (124 en total). Las pruebas T-77 a T-111 comprueban las correcciones más recientes (score por período, deuda viva, tarjetas con corte y pago, ciclo semanal e irregular, presupuesto repartido por período, asesor local, tono «tú», «Pegar SMS» sin permiso, widget con ingresos irregulares, la regla exacta del patrimonio y las correcciones de la auditoría final: deudas del onboarding, reinicio de gastos fijos, deshacer sincronización, capacidad con ingreso declarado y visacuotas terminadas) y las del bloque G2 de la auditoría final (el «+ gasto» del widget con la app abierta, el widget con la foto al día, borrar todos los datos, los avisos de presupuesto, el permiso de notificaciones y la advertencia de la huella en el widget) y las del bloque de Estadísticas y gastos fijos con cuenta (T-112 a T-122: cuadros tocables y vista de ahorro explicada, aviso de transferencias sin clasificar con su interruptor, selector Q/$, «Revisar» con las preguntas «¿A qué cuenta fue?», «PENDIENTE» en una línea, y el gasto fijo con cuenta o tarjeta con su emparejamiento por SMS) y T-123 (el formato de los tutoriales: pasos cortos con frase clave, viñetas y resaltes).
+Revisado contra el código de BudgetMaster 1.0.0 el 18 de noviembre de 2026. Contiene **P-01 y las pruebas T-01 a T-142** (143 en total). Las pruebas T-77 a T-111 comprueban las correcciones más recientes (score por período, deuda viva, tarjetas con corte y pago, ciclo semanal e irregular, presupuesto repartido por período, asesor local, tono «tú», «Pegar SMS» sin permiso, widget con ingresos irregulares, la regla exacta del patrimonio y las correcciones de la auditoría final: deudas del onboarding, reinicio de gastos fijos, deshacer sincronización, capacidad con ingreso declarado y visacuotas terminadas) y las del bloque G2 de la auditoría final (el «+ gasto» del widget con la app abierta, el widget con la foto al día, borrar todos los datos, los avisos de presupuesto, el permiso de notificaciones y la advertencia de la huella en el widget) y las del bloque de Estadísticas y gastos fijos con cuenta (T-112 a T-122: cuadros tocables y vista de ahorro explicada, aviso de transferencias sin clasificar con su interruptor, selector Q/$, «Revisar» con las preguntas «¿A qué cuenta fue?», «PENDIENTE» en una línea, y el gasto fijo con cuenta o tarjeta con su emparejamiento por SMS) y T-123 (el formato de los tutoriales: pasos cortos con frase clave, viñetas y resaltes). Las pruebas T-124 a T-142 comprueban los pendientes pequeños del informe de pruebas del 2 de diciembre de 2026 (transferencias confirmadas y «Deshacer», porcentajes y plurales, fijos en dólares, la franja bajo la hora, fechas, la cuenta al anotar un movimiento, el tono «tú» del asistente y elegir qué estado de la tarjeta pagar).
 
 Cómo usarlo: sigue cada prueba en orden. Marca **✅ pasó**, **❌ falló** o **⚠️ raro** y anota qué viste.
 Si algo falla, no sigas adivinando: anota los pasos y toma una captura (ver "Cómo reportar un problema" al final).
@@ -458,7 +458,7 @@ Recorre cada uno desde la guía del Inicio (Centro de ayuda): **Tu período**, *
 
 ---
 
-## 20. Correcciones recientes (T-77 a T-123)
+## 20. Correcciones recientes (T-77 a T-142)
 
 Estas pruebas comprueban lo corregido en los últimos cambios. Varias cambian tu ciclo o tu presupuesto **temporalmente**: al terminar, vuelve a poner tu configuración real (anótala antes, ver la sección 0).
 
@@ -872,6 +872,100 @@ Los tutoriales pasaron de 128 a 173 pasos: los pasos largos se repartieron en va
 6. Abre el tutorial **Registrar una compra con tarjeta**, **Cómo funcionan las visacuotas**, **Tu sueldo** y **Widget**.
 - Esperado: los títulos van numerados seguidos (1, 2, 3…) sin saltos, aunque un paso largo se haya repartido.
 
+### Informe de pruebas del 2 de diciembre (T-124 a T-142)
+
+Estas pruebas comprueban los pendientes pequeños del informe del 2 de diciembre de 2026. Las que dicen «Android con SMS» necesitan la lectura de SMS activa.
+
+**T-124 — «Revisar movimientos importados» no revierte una transferencia confirmada (Android con SMS)**
+1. Con dos cuentas que no sean tarjeta, recibe o pega un SMS de transferencia de Banrural (por ejemplo «Se debitó Q.200.00 de tu Cuenta») y, en el **Centro de revisión → «¿A qué cuenta fue?»**, elige la cuenta a la que llegó el dinero.
+2. Abre **Ajustes → Sincronización de SMS → «Revisar movimientos importados»**.
+- Esperado: esa transferencia **no** aparece con «Tipo de movimiento incorrecto» ni con «Es una transferencia»: no te propone devolverla a gasto. Si su fecha estuviera mal, solo puede proponerte corregir la fecha.
+3. Haz lo mismo con un gasto al que le cambiaste la categoría a mano en Movimientos.
+- Esperado: la revisión no le propone cambiar el tipo.
+
+**T-125 — «Deshacer» y «Ya no es transferencia» (Android con SMS)**
+1. En «¿A qué cuenta fue?», toca una cuenta. Esperado: el aviso «Listo: la salida fue a «…». Ya no cuenta como gasto.» trae el botón **«Deshacer»**.
+2. Toca **«Deshacer»**. Esperado: «Listo: se deshizo.» y la tarjeta de esa transferencia vuelve a la lista.
+3. Si el SMS no trae la cuenta, encima de los chips ves «Elige la cuenta a la que llegó el dinero, no la del banco que mandó el SMS.» (en una entrada: «…de la que salió el dinero…»).
+4. Vuelve a elegir la cuenta, abre ese movimiento en **Movimientos**. Esperado: ves el chip «Transferencia entre tus cuentas» y el botón **«Ya no es transferencia»** (también con los SMS apagados). Al tocarlo vuelve a ser gasto (o ingreso) y la pregunta vuelve a salir en el Centro de revisión.
+
+**T-126 — Interruptores «Recordar» y «Aplicar a N» empiezan apagados**
+1. Abre un gasto que vino por SMS en Movimientos y cambia su categoría.
+- Esperado: «Recordar» y «Aplicar también a N movimientos anteriores…» aparecen **apagados**; solo aprenden o corrigen si los activas.
+
+**T-127 — El anillo del Inicio puede pasar de 100 %**
+1. Con un presupuesto pequeño (por ejemplo Q 100), registra gastos por Q 184 en el período.
+- Esperado: el anillo se ve lleno y rojo y dice **«184%»** (antes decía 100 %). El Asesor cuenta el mismo gasto del período que el Inicio (te dice cuánto te pasaste).
+2. En **Estadísticas → Gasto Promedio Diario**, el texto dice «…/día y gastas en promedio …/día: vas al N % de ese ritmo. En total llevas el 184 % del presupuesto del período.».
+
+**T-128 — Ahorro acumulado negativo**
+1. En un período sin ingresos registrados y con gastos, abre **Estadísticas → Ahorro Acumulado**.
+- Esperado: la cifra se ve en negativo y en rojo (antes quedaba en Q 0) y el texto dice «Puede ser negativo: ingresos menos gastos registrados, más tus ahorros externos.».
+
+**T-129 — Gastos fijos en dólares en PENDIENTE**
+1. Crea un gasto fijo en dólares (por ejemplo Spotify $ 6.49) sin pagar y abre **Presupuesto → Gastos Fijos**.
+- Esperado: bajo el monto de **PENDIENTE** aparece «+ $ 6.49», y «Comprometido este período» suma esos dólares en la parte «· $ …».
+2. Pregunta al Asesor por tus gastos fijos. Esperado: el monto pendiente dice «(incluye los fijos en dólares, convertidos a Q)».
+
+**T-130 — Días del período en Estadísticas**
+1. Abre **Estadísticas → Días Sin Gastar** en el período actual.
+- Esperado: «Van N días de los M del período; gastaste en K días.» (con «1 día» en singular). En el período anterior: «De N días, gastaste en K días.».
+
+**T-131 — Saludo según la hora**
+1. Sin Gemini, abre el Inicio por la noche (después de las 7 pm) y mira el resumen del día (briefing) y el primer mensaje del Asesor.
+- Esperado: empiezan con **«Buenas noches, …»** (por la tarde «Buenas tardes», en la mañana «Buenos días»).
+
+**T-132 — Franja bajo la hora y la batería**
+1. Desplaza hacia arriba el Inicio, Movimientos y Cuentas.
+- Esperado: nada se ve pasar por debajo de la hora y la batería; arriba queda una franja oscura fija con una línea fina. Abre un tutorial en Inicio y en Cuentas: la tarjeta del tutorial sigue encima de la franja.
+
+**T-133 — Fechas sin «De» en mayúscula**
+1. Mira la fecha en **Agregar**, en «¿Cuándo se pagó?» de un gasto fijo, en **Registrar pago** de una tarjeta y en el detalle de un movimiento.
+- Esperado: «Mié, 25 nov 2026» (corta) o «Miércoles, 25 de noviembre de 2026» (larga): solo la primera letra en mayúscula, nunca «25 De Noviembre De 2026».
+
+**T-134 — Nueva Transacción: subtítulo y sin teclado automático**
+1. Toca el **➕** de la barra.
+- Esperado: debajo de «Nueva Transacción» dice «Anota un gasto o un ingreso»; el teclado **no** se abre solo; la descripción dice «Ej: Almuerzo, Uber…» sin cortarse.
+
+**T-135 — El aviso de «Modo local» desaparece al escribir**
+1. Sin API Key de Gemini, abre el **Asesor**. Esperado: arriba del chat está el aviso de Modo local.
+2. Escribe una consulta y envíala. Esperado: el aviso desaparece; el subtítulo sigue diciendo «Modo local».
+
+**T-136 — Montos de gastos fijos en Inicio con centavos**
+1. Con un gasto fijo pendiente de $ 6.49, mira la tarjeta «Gastos fijos del período» del Inicio.
+- Esperado: dice **$ 6.49** (antes «$ 6»); un monto entero como Q 250 sigue sin decimales. El nombre largo («Seguro de automóvil») no queda pegado al monto.
+
+**T-137 — Cuenta o tarjeta al anotar un movimiento**
+1. En **Agregar**, registra un gasto y en **«CUENTA (OPCIONAL)»** elige una tarjeta.
+- Esperado: debajo dice «Este gasto cuenta en el ciclo de la tarjeta (su «Ciclo abierto» y su estado). Las tarjetas no llevan saldo.»; al guardar, en **Cuentas** sube el «Ciclo abierto» de esa tarjeta. Con una cuenta de saldo «Automático» el saldo cambia; con otra, dice que solo queda ordenado.
+2. Sin ninguna cuenta (instalación nueva): en lugar de los chips dice «Crea tus cuentas y tarjetas en Cuentas para elegirlas aquí.».
+3. Abre **Ayuda → Registrar un Gasto o Ingreso**: el paso «Cuenta o tarjeta (opcional)» señala esa sección; sin cuentas te ofrece crearla.
+
+**T-138 — Tono «tú» en el Asesor**
+1. En el Asesor, escribe «quiero ahorrar» sin monto. Esperado: «¿Cuánto quieres ahorrar?».
+2. Escribe «gasté 50 en almuerzo» y, en vez de tocar Confirmar, escribe «sí». Esperado: «Para guardar, toca Confirmar en la tarjeta.».
+3. Sin API Key, mira la caja de texto. Esperado: «Escribe una consulta u orden…». Nunca «quiere», «Escriba», «Indique», «toque» ni «Intente».
+
+**T-139 — Plurales correctos**
+1. Con un solo gasto fijo vencido, mira el Inicio. Esperado: «1 gasto vencido sin pagar» (con dos: «2 gastos vencidos sin pagar»).
+2. En los avisos y en el Asesor, nunca debe aparecer «día(s)», «gasto(s)» ni «meta(s)».
+
+**T-140 — Categoría sugerida en una visacuota**
+1. En **Cuentas → Visacuotas → ➕**, escribe el nombre «Netflix». Esperado: la categoría pasa sola a Streaming; con «Laptop» queda «Compras».
+2. Toca otra categoría y vuelve a cambiar el nombre. Esperado: ya no cambia sola.
+3. Convierte un gasto con categoría (por ejemplo Supermercado) en visacuota desde Movimientos. Esperado: la visacuota trae esa categoría.
+
+**T-141 — Aviso de estado estimado (tarjeta y capacidad)**
+1. En una tarjeta con corte y pago, sin «Ingresar monto real», mira el bloque «Estado al …».
+- Esperado: debajo del monto, en ámbar: «Estimado con tus SMS: puede faltar lo que el banco no avisa (seguros, membresías, comisiones). Escribe el monto real de tu estado.»
+2. Toca el semáforo de **Capacidad de pago** en el Inicio. Esperado: al final dice «El estado de la tarjeta es estimado y puede quedarse corto: escribe el monto real en Cuentas para que este cálculo sea exacto.». Con el monto real escrito, los dos avisos desaparecen.
+
+**T-142 — Elegir qué estado pagar**
+1. Con una tarjeta que debe dos estados (el anterior sin pagar y el último), toca **«Registrar pago»**.
+- Esperado: arriba aparece **ESTADO** con un chip por corte («Al 9 oct» / «Falta Q …»); sale elegido el **más antiguo** que todavía debe algo y el subtítulo dice «… · estado al 9 oct».
+2. Toca el chip del estado más reciente. Esperado: el subtítulo y los montos precargados cambian a ese estado (lo que habías escrito se borra).
+3. Paga el antiguo completo y vuelve a abrir **«Registrar pago»**. Esperado: ya no hay selector (solo queda el último estado). «Ingresar monto real» trae el mismo selector.
+
 ---
 
 ## 21. Resumen de resultados
@@ -937,6 +1031,25 @@ Los tutoriales pasaron de 128 a 173 pasos: los pasos largos se repartieron en va
 | T-121 (SMS de otra cuenta o con dos candidatos: propuesta) | | |
 | T-122 (marcado a mano y luego el SMS; tutorial «Gasto fijo con cuenta o tarjeta») | | |
 | T-123 (formato de los tutoriales: pasos cortos, frase clave, viñetas y resaltes) | | |
+| T-124 («Revisar movimientos importados» no revierte una transferencia confirmada) | | |
+| T-125 («Deshacer» y «Ya no es transferencia») | | |
+| T-126 (interruptores «Recordar» y «Aplicar a N» apagados) | | |
+| T-127 (anillo del Inicio con más de 100 %) | | |
+| T-128 (ahorro acumulado negativo) | | |
+| T-129 (gastos fijos en dólares en PENDIENTE) | | |
+| T-130 (días del período en Estadísticas) | | |
+| T-131 (saludo según la hora) | | |
+| T-132 (franja bajo la hora y la batería) | | |
+| T-133 (fechas sin «De» en mayúscula) | | |
+| T-134 (Nueva Transacción: subtítulo y sin teclado automático) | | |
+| T-135 (aviso de «Modo local» desaparece al escribir) | | |
+| T-136 (gastos fijos del Inicio con centavos) | | |
+| T-137 (cuenta o tarjeta al anotar un movimiento) | | |
+| T-138 (tono «tú» en el Asesor) | | |
+| T-139 (plurales correctos) | | |
+| T-140 (categoría sugerida en una visacuota) | | |
+| T-141 (aviso de estado estimado: tarjeta y capacidad) | | |
+| T-142 (elegir qué estado pagar) | | |
 
 ## Cómo reportar un problema
 
