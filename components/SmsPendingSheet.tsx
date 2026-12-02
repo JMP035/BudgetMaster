@@ -465,6 +465,7 @@ export default function SmsPendingSheet({
                 transactions={transactions}
                 accounts={accounts}
                 exchangeRate={settings.exchangeRate}
+                creditInstallments={insts}
                 onClose={backToSheet}
                 onChanged={childChanged}
             />

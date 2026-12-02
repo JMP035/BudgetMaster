@@ -2,7 +2,8 @@ import React, { useEffect, useMemo, useState } from "react";
 import { Pressable, StyleSheet, Text, View } from "react-native";
 import { Ionicons } from "@expo/vector-icons";
 import { C } from "../theme";
-import { Account, StorageService, Transaction } from "../services/storage";
+import { Account, CreditInstallment, StorageService, Transaction } from "../services/storage";
+import { defaultPayableCutKey, payableStatements } from "../services/CardStatement";
 import { movableAccounts } from "../services/TransferQuestions";
 import type { UnpairedTransfer } from "../services/TransferQuestions";
 import { findManualTransferFor, reliableConversion, suggestToAmount } from "../services/TransferForm";
@@ -20,11 +21,13 @@ export interface TransferQuestionsModalProps {
     accounts: Account[];
     /** Tipo de cambio de Ajustes (Q por USD): sugiere lo que recibió una cuenta de otra moneda. */
     exchangeRate: number;
+    /** Visacuotas: para calcular el estado que paga «Pago de {tarjeta}». */
+    creditInstallments?: CreditInstallment[];
     onClose: () => void;
     onChanged: () => void;
 }
 
-type NoticeState = { variant: "success" | "error"; text: string; actionLabel?: string; onAction?: () => void };
+type NoticeState = { variant: "success" | "error" | "info"; text: string; actionLabel?: string; onAction?: () => void };
 
 function shortDate(iso: string): string {
     const d = new Date(iso);
@@ -35,9 +38,12 @@ function shortDate(iso: string): string {
 /**
  * «¿A qué cuenta fue?»: transferencias del banco (SMS) que no tienen su otra mitad. La persona elige la cuenta propia a
  * la que fue (o de la que vino) y el movimiento pasa a ser una transferencia entre sus cuentas (no es gasto ni ingreso);
- * «A otra persona» / «Ingreso externo» lo deja como está y no vuelve a preguntar.
+ * «Pago de {tarjeta}» la vuelve el pago del estado que toca; «A otra persona» / «Ingreso externo» la marca como externa
+ * (transferExternal): desde ahí cuenta como gasto o ingreso y no vuelve a preguntar. Mientras no se responda, no cuenta.
  */
-export function TransferQuestionsModal({ visible, items, transactions, accounts, exchangeRate, onClose, onChanged }: TransferQuestionsModalProps) {
+export function TransferQuestionsModal({
+    visible, items, transactions, accounts, exchangeRate, creditInstallments = [], onClose, onChanged,
+}: TransferQuestionsModalProps) {
     // Ids ya resueltos en esta ventana: se ocultan al instante, sin esperar a que el padre recargue.
     const [resolved, setResolved] = useState<Set<string>>(new Set());
     const [busy, setBusy] = useState<string | null>(null);
@@ -49,6 +55,7 @@ export function TransferQuestionsModal({ visible, items, transactions, accounts,
 
     const txById = useMemo(() => new Map(transactions.map(t => [t.id, t] as const)), [transactions]);
     const choices = useMemo(() => movableAccounts(accounts), [accounts]);
+    const cards = useMemo(() => accounts.filter(a => a.isActive && a.type === "credit"), [accounts]);
     const rows = useMemo(() => items.filter(i => !resolved.has(i.txId) && txById.has(i.txId)), [items, resolved, txById]);
 
     if (!visible) return null;
@@ -101,16 +108,66 @@ export function TransferQuestionsModal({ visible, items, transactions, accounts,
         }
     };
 
+    // «Deshacer» de «A otra persona»: vuelve a «por aclarar» (no cuenta) y la pregunta vuelve a salir.
+    const undoOther = async (txId: string) => {
+        if (busy) return;
+        setBusy(`${txId}|undo`);
+        try {
+            await StorageService.setTransferExternal(txId, false);
+            setResolved(prev => {
+                const next = new Set(prev);
+                next.delete(txId);
+                return next;
+            });
+            onChanged();
+            setNotice({ variant: "success", text: "Listo: se deshizo. Vuelve a estar por aclarar." });
+        } catch (e) {
+            console.warn("setTransferExternal error:", e);
+            setNotice({ variant: "error", text: "No se pudo deshacer. Prueba de nuevo." });
+        } finally {
+            setBusy(null);
+        }
+    };
+
     const other = async (item: UnpairedTransfer) => {
         if (busy) return;
         setBusy(`${item.txId}|other`);
         setNotice(null);
         try {
             await StorageService.dismissTransferQuestion(item.txId);
-            done(item.txId, "Listo: se queda como está y no se vuelve a preguntar.");
+            done(item.txId, item.direction === "out" ? "Listo: ahora cuenta como gasto." : "Listo: ahora cuenta como ingreso.",
+                { label: "Deshacer", run: () => { void undoOther(item.txId); } });
         } catch (e) {
             console.warn("dismissTransferQuestion error:", e);
             setNotice({ variant: "error", text: "No se pudo guardar. Prueba de nuevo." });
+        } finally {
+            setBusy(null);
+        }
+    };
+
+    // «Pago de {tarjeta}»: la salida pasa a ser el pago del estado que toca (el más antiguo que debe algo).
+    const payCard = async (item: UnpairedTransfer, card: Account) => {
+        if (busy) return;
+        setNotice(null);
+        const list = payableStatements(card, transactions, creditInstallments, new Date());
+        const cutKey = defaultPayableCutKey(list);
+        const st = list.find(x => x.cutKey === cutKey);
+        const cur = item.currency === "USD" ? "USD" : "Q";
+        if (st && cur === "Q" && !(st.remaining.Q > 0.005) && st.remaining.USD > 0.005) {
+            setNotice({ variant: "info", text: "Para pagar dólares con quetzales usa «Registrar pago» en Cuentas." });
+            return;
+        }
+        if (!cutKey) {
+            setNotice({ variant: "error", text: "Esa tarjeta todavía no tiene un estado que pagar." });
+            return;
+        }
+        setBusy(`${item.txId}|card|${card.id}`);
+        try {
+            await StorageService.confirmCardPaymentProposal(item.txId, card.id, cutKey);
+            done(item.txId, `Listo: es el pago de «${card.name}». No cuenta como gasto.`);
+        } catch (e) {
+            console.warn("confirmCardPaymentProposal error:", e);
+            setNotice({ variant: "error", text: "No se pudo guardar. No se modificó nada. Prueba de nuevo." });
         } finally {
             setBusy(null);
         }
@@ -136,7 +193,7 @@ export function TransferQuestionsModal({ visible, items, transactions, accounts,
         <GlassSheet onClose={onClose} title="¿A qué cuenta fue?" icon="swap-horizontal-outline">
             <InlineNotice
                 variant="info"
-                text="Mover dinero entre tus cuentas no es un gasto ni un ingreso. Elige la cuenta y la app lo deja como transferencia."
+                text="Mientras no respondas, estas transferencias no cuentan como gasto ni como ingreso. Si fue entre tus cuentas, elige la cuenta; si fue a otra persona, se suma como gasto."
                 style={s.notice}
             />
             {!!notice && (
@@ -194,8 +251,10 @@ export function TransferQuestionsModal({ visible, items, transactions, accounts,
                                 />
                             )}
 
-                            <Text style={s.hint}>{out ? "¿A qué cuenta tuya fue?" : "¿De qué cuenta tuya vino?"}</Text>
-                            {!tx.accountId && (
+                            {(cands.length > 0 || (out && cards.length > 0)) && (
+                                <Text style={s.hint}>{out ? "¿A qué cuenta tuya fue?" : "¿De qué cuenta tuya vino?"}</Text>
+                            )}
+                            {!tx.accountId && cands.length > 0 && (
                                 <Text style={s.hint}>
                                     {out
                                         ? "Elige la cuenta a la que llegó el dinero, no la del banco que mandó el SMS."
@@ -218,6 +277,23 @@ export function TransferQuestionsModal({ visible, items, transactions, accounts,
                                         >
                                             <Ionicons name="wallet-outline" size={14} color={C.primaryLight} />
                                             <Text style={s.chipTxt} numberOfLines={1}>{acc.name}</Text>
+                                        </Pressable>
+                                    );
+                                })}
+                                {out && cards.map(card => {
+                                    const chipBusy = busy === `${item.txId}|card|${card.id}`;
+                                    return (
+                                        <Pressable
+                                            key={`card_${card.id}`}
+                                            onPress={() => { void payCard(item, card); }}
+                                            disabled={!!busy}
+                                            accessibilityRole="button"
+                                            accessibilityLabel={`Pago de ${card.name}`}
+                                            accessibilityState={{ disabled: !!busy, busy: chipBusy }}
+                                            style={[s.chip, !!busy && !chipBusy && s.chipDim]}
+                                        >
+                                            <Ionicons name="card-outline" size={14} color={C.primaryLight} />
+                                            <Text style={s.chipTxt} numberOfLines={1}>{`Pago de ${card.name}`}</Text>
                                         </Pressable>
                                     );
                                 })}

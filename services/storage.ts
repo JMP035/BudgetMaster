@@ -11,7 +11,8 @@ import { applyCardPaymentMatch, applyCardPaymentProposal, buildCardPaymentTxs, c
 import type { CardPaymentMatch } from './CardStatement';
 import { applyManualEffects, balanceModeOf, planBalanceAnchorsUndo, planManualEffectsRevert, planSmsBalanceAnchors, withBalanceAnchor } from './Balances';
 import type { BalanceAnchorRecord } from './Balances';
-import { planAssignTransferDestination, planDismissTransferQuestion, planUndoTransferDestination } from './TransferQuestions';
+import { planAssignTransferDestination, planDismissTransferQuestion, planUndoTransferDestination, transferQuestionKey } from './TransferQuestions';
+import { migrateTransferDismissals, planSetTransferExternal } from './SpendingRules';
 import { planIncomeLink, sanitizeIncomeSources } from './IncomeSources';
 import {
   cycleKeyFor, cycleKeyFromFeTxId, dueDateInPeriod, fixedCycleConfig, fixedIdFromFeTxId, normalizeCycleKey,
@@ -112,6 +113,8 @@ export interface Transaction {
   toAmount?: number;
   /** Saldo de la cuenta que trajo el SMS después de este movimiento (concilia el saldo automático). */
   smsBalance?: { amount: number; currency: Currency };
+  /** La persona dijo que fue a otra persona / ingreso externo: cuenta como gasto o ingreso (ver SpendingRules). */
+  transferExternal?: boolean;
 }
 
 // ─────────────────────────────────────────────────────────────
@@ -1350,6 +1353,17 @@ export const StorageService = {
     } catch { }
   },
 
+  /** Quita claves de la lista de ignorados (por ejemplo, «tq|id» al volver una transferencia a «por aclarar»). */
+  async removeDupIgnored(keys: string[]): Promise<void> {
+    if (keys.length === 0) return;
+    try {
+      const drop = new Set(keys);
+      const current = await this.getDupIgnored();
+      const next = current.filter(k => !drop.has(k));
+      if (next.length !== current.length) await AsyncStorage.setItem(K.DUP_IGNORED, JSON.stringify(next));
+    } catch { }
+  },
+
   /**
    * Une el movimiento manual al SMS (sobrevive el SMS; ver mergeManualIntoSms). El manual se borra
    * del arreglo SIN descartar su huella (no es SMS). Si el manual era el lastTxId de un gasto fijo,
@@ -1972,6 +1986,16 @@ export const StorageService = {
             if (changed) await AsyncStorage.setItem(K.ACCOUNTS, JSON.stringify(next));
           },
         },
+        {
+          // D-1: las transferencias por aclarar dejan de sumar. Las que ya se contestaron con «A otra persona»
+          // (clave «tq|id» en ignorados) se marcan transferExternal para que sigan contando como gasto o ingreso.
+          id: 'transfer_external_v1',
+          run: async () => {
+            const [txs, ignored] = await Promise.all([this.getTransactions(), this.getDupIgnored()]);
+            const r = migrateTransferDismissals(txs, ignored);
+            if (r.changed) await AsyncStorage.setItem(K.TRANSACTIONS, JSON.stringify(r.txs));
+          },
+        },
       ];
 
       for (const step of steps) {
@@ -2270,9 +2294,30 @@ export const StorageService = {
     return next;
   },
 
-  /** «A otra persona» / «Ingreso externo»: el movimiento queda como está y la pregunta no vuelve. */
-  async dismissTransferQuestion(txId: string): Promise<void> {
+  /** «A otra persona» / «Ingreso externo»: la pregunta no vuelve y el movimiento cuenta como gasto o ingreso (transferExternal). */
+  async dismissTransferQuestion(txId: string): Promise<Transaction[]> {
     await this.addDupIgnored([planDismissTransferQuestion(txId)]);
+    const txs = await this.getTransactions();
+    const tx = txs.find(t => t.id === txId);
+    if (!tx || tx.transferExternal) return txs;
+    const next = txs.map(t => (t.id === txId ? planSetTransferExternal(t, true) : t));
+    await this.saveTransactions(next);
+    return next;
+  },
+
+  /**
+   * Marca (true) o desmarca (false) una transferencia como «a otra persona / ingreso externo». Con false vuelve a
+   * «por aclarar» y se quita la clave «tq|id» para que la pregunta salga de nuevo.
+   */
+  async setTransferExternal(txId: string, external: boolean): Promise<Transaction[]> {
+    if (external) await this.addDupIgnored([transferQuestionKey(txId)]);
+    else await this.removeDupIgnored([transferQuestionKey(txId)]);
+    const txs = await this.getTransactions();
+    const tx = txs.find(t => t.id === txId);
+    if (!tx || !!tx.transferExternal === external) return txs;
+    const next = txs.map(t => (t.id === txId ? planSetTransferExternal(t, external) : t));
+    await this.saveTransactions(next);
+    return next;
   },
 
   // ── Visacuotas / Cuotas ───────────────────────────────────

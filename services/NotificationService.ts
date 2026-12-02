@@ -33,6 +33,7 @@ import { onIncomeAutoLinked, onPlanInputsChanged } from './NotifEvents';
 import type { IncomeAutoLinkedInfo } from './NotifEvents';
 import { onSettingsChanged } from './SettingsEvents';
 import { budgetThresholdFigures } from './PeriodBudget';
+import { countsAsExpense } from './SpendingRules';
 
 // ─────────────────────────────────────────────────────────────
 // CONFIGURACIÓN — tipos correctos para SDK 54
@@ -634,7 +635,8 @@ export const NotificationService = {
         }
 
         if (!prefs.kinds.thresholds) return;
-        if (tx.type !== 'expense' || tx.currency !== 'Q' || tx.transferPairId) return;
+        // D-1: una transferencia por aclarar no es gasto todavía: no dispara el aviso de presupuesto.
+        if (!countsAsExpense(tx) || (tx.currency ?? 'Q') !== 'Q') return;
 
         const now = new Date();
         const fp = getCurrentFinancialPeriod(settings, now);

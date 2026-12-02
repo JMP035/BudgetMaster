@@ -18,6 +18,7 @@ import { currencyOf, formatPeriodRange, formatShortDay } from '../BudgetBreakdow
 import { fixedCycleConfig, fixedDueInfo, isPaidForPeriod, storedToLocalDate } from '../FixedCycle';
 import { categoryLabelOf } from '../../categories';
 import { dayNumber, filterTransactions, periodRange } from './Queries';
+import { pendingTransfersOf } from '../SpendingRules';
 import { formatDateEs, prevPeriodRange } from './DateParser';
 
 /** Tope de caracteres del contexto compacto. */
@@ -112,6 +113,14 @@ export function buildCompactContext(ctx: AssistantContext, userName: string, ext
   const spentQ = sumByCurrency(expenses.map(t => ({ amount: t.amount, currency: currencyOf(t) }))).filter(t => t.currency === 'Q')[0]?.amount ?? 0;
   const incomeQ = sumByCurrency(incomes.map(t => ({ amount: t.amount, currency: currencyOf(t) }))).filter(t => t.currency === 'Q')[0]?.amount ?? 0;
   lines.push(`En quetzales: gastos ${money(spentQ, 'Q')} | ingresos ${money(incomeQ, 'Q')} | saldo del período ${money(incomeQ - spentQ, 'Q')}.`);
+  // D-1: las transferencias de SMS sin destino no cuentan como gasto ni ingreso hasta que se aclaren.
+  const pendingT = pendingTransfersOf(ctx.transactions.filter(t => {
+    const dt = storedToLocalDate(t.date);
+    if (!dt) return false;
+    const day = formatDateOnly(dt);
+    return day >= range.start && day <= range.end;
+  }));
+  if (pendingT.count > 0) lines.push(`Transferencias por aclarar (no cuentan como gasto): ${money(pendingT.outQ, 'Q')}.`);
   if (budgetLimit > 0) {
     lines.push(`Presupuesto del período: ${money(budgetLimit, 'Q')}, usado ${Math.round((spentQ / budgetLimit) * 100)}%.`);
   }

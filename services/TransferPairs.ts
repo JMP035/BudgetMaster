@@ -40,11 +40,11 @@ export function transferPairIdFor(outId: string): string {
 }
 
 function isOutgoing(t: Transaction): boolean {
-    return t.source === 'sms' && t.type === 'expense' && t.category === 'transfer' && !t.transferPairId;
+    return t.source === 'sms' && t.type === 'expense' && t.category === 'transfer' && !t.transferPairId && !t.transferExternal;
 }
 
 function isIncoming(t: Transaction): boolean {
-    return t.source === 'sms' && t.type === 'income' && t.category === 'transfer_in' && !t.transferPairId;
+    return t.source === 'sms' && t.type === 'income' && t.category === 'transfer_in' && !t.transferPairId && !t.transferExternal;
 }
 
 function bankOf(t: Transaction): string {

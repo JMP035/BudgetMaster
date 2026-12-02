@@ -6,6 +6,7 @@
 // Se pregunta solo si hay al menos 2 cuentas que no sean tarjeta (sin dos cuentas no hay a dónde mover dinero).
 import type { Account, Transaction } from './storage';
 import { findTransferPairs } from './TransferPairs';
+import { isPendingTransfer } from './SpendingRules';
 
 const HOUR_MS = 60 * 60 * 1000;
 /** Pasada la ventana de emparejado (36 h) la otra mitad ya no va a llegar. */
@@ -31,11 +32,11 @@ export function transferQuestionKey(txId: string): string {
 }
 
 function isOut(t: Transaction): boolean {
-  return t.source === 'sms' && t.type === 'expense' && t.category === 'transfer' && !t.transferPairId && !t.cardPayment;
+  return t.source === 'sms' && t.type === 'expense' && t.category === 'transfer' && !t.transferPairId && !t.cardPayment && !t.transferExternal;
 }
 
 function isIn(t: Transaction): boolean {
-  return t.source === 'sms' && t.type === 'income' && t.category === 'transfer_in' && !t.transferPairId;
+  return t.source === 'sms' && t.type === 'income' && t.category === 'transfer_in' && !t.transferPairId && !t.transferExternal;
 }
 
 /** Cuentas entre las que se puede mover dinero: activas y que no sean tarjeta. */
@@ -81,6 +82,20 @@ export function findUnpairedTransfers(
     });
   }
   return out.sort((a, b) => Date.parse(a.date) - Date.parse(b.date));
+}
+
+/**
+ * TODAS las transferencias por aclarar (SpendingRules.isPendingTransfer), sin filtro de antigüedad ni de ignorados,
+ * para el botón «Aclarar» de Inicio, Estadísticas y Movimientos. Más antiguas primero; reason 'old'.
+ */
+export function pendingTransferItems(txs: Transaction[]): UnpairedTransfer[] {
+  return txs
+    .filter(isPendingTransfer)
+    .map(t => ({
+      txId: t.id, direction: (t.type === 'expense' ? 'out' : 'in') as UnpairedTransfer['direction'], amount: t.amount,
+      currency: t.currency, date: t.date, bank: t.bank ?? '', reason: 'old' as const,
+    }))
+    .sort((a, b) => (Date.parse(a.date) || 0) - (Date.parse(b.date) || 0));
 }
 
 /**

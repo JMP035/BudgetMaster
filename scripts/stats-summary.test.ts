@@ -1,5 +1,5 @@
 process.env.TZ = 'America/Guatemala';
-// Pruebas de StatsSummary (resumen de Estadísticas por moneda y transferencias sin clasificar). Sin dependencias:
+// Pruebas de StatsSummary (resumen de Estadísticas por moneda y transferencias por aclarar). Sin dependencias:
 //   npm run test:stats-summary   →   sucrase-node scripts/stats-summary.test.ts
 
 import {
@@ -73,9 +73,11 @@ console.log('Neutros y monedas');
   check('isNeutralTx: pago de tarjeta', isNeutralTx(exp('t4', 5, 'transfer', '2026-07-10', { cardPayment: { cardId: 'c', cutKey: '2026-07-01' } })));
   check('isNeutralTx: gasto normal no', !isNeutralTx(exp('t3', 5, 'food')));
 
-  check('sin clasificar: gasto Transferencia', isUnclassifiedTransfer(exp('u1', 100, 'transfer')));
-  check('sin clasificar: ingreso transfer_in', isUnclassifiedTransfer(inc('u2', 100, 'transfer_in')));
-  check('sin clasificar: la manual también cuenta', isUnclassifiedTransfer(exp('u3', 100, 'transfer', '2026-07-10', { source: 'manual' })));
+  // D-1: solo los SMS quedan «por aclarar»; el registro manual con categoría Transferencia sí cuenta (ya no es «por aclarar»).
+  check('por aclarar: gasto Transferencia de SMS', isUnclassifiedTransfer(exp('u1', 100, 'transfer', '2026-07-10', { source: 'sms' })));
+  check('por aclarar: ingreso transfer_in de SMS', isUnclassifiedTransfer(inc('u2', 100, 'transfer_in', '2026-07-10', { source: 'sms' })));
+  check('por aclarar: la manual ya no (D-1: cuenta como gasto)', !isUnclassifiedTransfer(exp('u3', 100, 'transfer', '2026-07-10', { source: 'manual' })));
+  check('por aclarar: la marcada «a otra persona» no', !isUnclassifiedTransfer(exp('u9', 100, 'transfer', '2026-07-10', { source: 'sms', transferExternal: true })));
   check('sin clasificar: el pago de tarjeta no', !isUnclassifiedTransfer(exp('u4', 100, 'transfer', '2026-07-10', { cardPayment: { cardId: 'c', cutKey: '2026-07-01' } })));
   check('sin clasificar: el par no', !isUnclassifiedTransfer(exp('u5', 100, 'transfer', '2026-07-10', { transferPairId: 'p' })));
   check('sin clasificar: type transfer no', !isUnclassifiedTransfer(tx('u6', 'transfer', 100, 'transfer', '2026-07-10')));
@@ -97,18 +99,18 @@ console.log('Neutros y monedas');
     exp('t2', 888, 'transfer', '2026-07-10', { transferPairId: 'p9' }),
     exp('e5', 77, 'food', '2026-07-10', { currency: 'EUR' }),
   ];
-  const q = summarizeStats(list, { currency: 'Q', excludeUnclassified: false });
+  const q = summarizeStats(list, { currency: 'Q' });
   check('Q: ingresos 1000', q.income === 1000, String(q.income));
   check('Q: gastos 440 (incluye el sin moneda)', q.expense === 440, String(q.expense));
   check('Q: ahorro 560', q.savings === 560);
   check('Q: tasa 56 %', q.savingsRate !== null && Math.abs(q.savingsRate - 56) < 1e-9, String(q.savingsRate));
-  const u = summarizeStats(list, { currency: 'USD', excludeUnclassified: false });
+  const u = summarizeStats(list, { currency: 'USD' });
   check('USD aparte: 50 / 20 / 30', u.income === 50 && u.expense === 20 && u.savings === 30);
   check('neutros y EUR nunca suman', q.expense === 440 && u.expense === 20);
 }
 
-// ═════════════ Sin clasificar y exclusión ═════════════
-console.log('Transferencias sin clasificar');
+// ═════════════ Por aclarar (D-1: nunca suman) ═════════════
+console.log('Transferencias por aclarar');
 {
   const list = [
     inc('i1', 2000, 'salary'), exp('e1', 500, 'food'),
@@ -118,39 +120,35 @@ console.log('Transferencias sin clasificar');
     exp('cp', 250, 'transfer', '2026-07-13', { source: 'sms', cardPayment: { cardId: 'c', cutKey: '2026-07-01' } }),
     exp('pp', 150, 'transfer', '2026-07-14', { source: 'sms', transferPairId: 'p1' }),
   ];
-  const on = summarizeStats(list, { currency: 'Q', excludeUnclassified: false });
-  check('con transferencias: gastos 900', on.expense === 900, String(on.expense));
-  check('con transferencias: ingresos 2400', on.income === 2400, String(on.income));
-  check('unclassified: cuenta 3', on.unclassified.count === 3, String(on.unclassified.count));
-  check('unclassified: gasto 400, ingreso 400, total 800', on.unclassified.expense === 400 && on.unclassified.income === 400 && on.unclassified.total === 800);
-  check('unclassified: reparto SMS / manual', on.unclassified.smsIds.sort().join(',') === 't1,t3' && on.unclassified.manualIds.join(',') === 't2');
-  check('unclassified: todos los ids', on.unclassified.txIds.sort().join(',') === 't1,t2,t3');
-  check('no excluido', on.excluded === false);
-
-  const off = summarizeStats(list, { currency: 'Q', excludeUnclassified: true });
-  check('excluidas: gastos 500 e ingresos 2000', off.expense === 500 && off.income === 2000, `${off.expense}/${off.income}`);
-  check('excluidas: las categorías también cambian', !off.expenseByCategory.some(c => c.id === 'transfer') && !off.incomeByCategory.some(c => c.id === 'transfer_in'));
-  check('excluidas: unclassified se mantiene', JSON.stringify(off.unclassified) === JSON.stringify(on.unclassified));
-  check('excluidas: excluded verdadero', off.excluded === true);
-  check('excluidas sin nada que excluir: excluded falso', summarizeStats([inc('i', 10, 'salary')], { currency: 'Q', excludeUnclassified: true }).excluded === false);
+  // D-1: los SMS por aclarar (t1, t3) no suman; el manual t2 sí (la persona lo anotó como gasto).
+  const on = summarizeStats(list, { currency: 'Q' });
+  check('por aclarar: gastos 600 (500 + el manual de 100)', on.expense === 600, String(on.expense));
+  check('por aclarar: ingresos 2000', on.income === 2000, String(on.income));
+  check('unclassified: cuenta 2', on.unclassified.count === 2, String(on.unclassified.count));
+  check('unclassified: gasto 300, ingreso 400, total 700', on.unclassified.expense === 300 && on.unclassified.income === 400 && on.unclassified.total === 700);
+  check('unclassified: solo SMS', on.unclassified.smsIds.sort().join(',') === 't1,t3');
+  check('unclassified: todos los ids', on.unclassified.txIds.sort().join(',') === 't1,t3');
+  check('categorías: Transferencia solo con el manual', on.expenseByCategory.find(c => c.id === 'transfer')?.value === 100 && !on.incomeByCategory.some(c => c.id === 'transfer_in'));
+  const ext = summarizeStats([...list.slice(0, 2), exp('tx', 300, 'transfer', '2026-07-10', { source: 'sms', transferExternal: true })], { currency: 'Q' });
+  check('«a otra persona» suma como gasto', ext.expense === 800 && ext.unclassified.count === 0, String(ext.expense));
 
   // El aviso del período anterior se calcula con los movimientos de ese período.
   const prevList = [exp('pt', 600, 'transfer', '2026-06-15', { source: 'sms' }), exp('cur', 50, 'food', '2026-07-10')];
-  const prevSum = summarizeStats(txsInRange(prevList, statsRange('prev', FP, NOW)), { currency: 'Q', excludeUnclassified: false });
-  const curSum = summarizeStats(txsInRange(prevList, statsRange('current', FP, NOW)), { currency: 'Q', excludeUnclassified: false });
+  const prevSum = summarizeStats(txsInRange(prevList, statsRange('prev', FP, NOW)), { currency: 'Q' });
+  const curSum = summarizeStats(txsInRange(prevList, statsRange('current', FP, NOW)), { currency: 'Q' });
   check('período anterior: el aviso cuenta su transferencia', prevSum.unclassified.count === 1 && prevSum.unclassified.total === 600);
   check('período actual: sin aviso', curSum.unclassified.count === 0);
 
   // Una transferencia en dólares no se mezcla con la lista de quetzales.
   const usdT = [exp('tu', 40, 'transfer', '2026-07-10', { currency: 'USD', source: 'sms' })];
-  check('sin clasificar por moneda', summarizeStats(usdT, { currency: 'Q', excludeUnclassified: false }).unclassified.count === 0
-    && summarizeStats(usdT, { currency: 'USD', excludeUnclassified: false }).unclassified.count === 1);
+  check('sin clasificar por moneda', summarizeStats(usdT, { currency: 'Q' }).unclassified.count === 0
+    && summarizeStats(usdT, { currency: 'USD' }).unclassified.count === 1);
 }
 
 // ═════════════ Ahorro, categorías y frases ═════════════
 console.log('Ahorro y categorías');
 {
-  const none = summarizeStats([exp('e', 100, 'food')], { currency: 'Q', excludeUnclassified: false });
+  const none = summarizeStats([exp('e', 100, 'food')], { currency: 'Q' });
   check('sin ingresos: tasa null', none.savingsRate === null);
   check('sin ingresos: nivel no_income', savingsLevel(none) === 'no_income');
   check('sin ingresos: comentario nuevo', savingsComment('no_income') === 'Sin ingresos registrados en este período: no se puede calcular la tasa.');
@@ -158,7 +156,7 @@ console.log('Ahorro y categorías');
     && savingsComment('low') === 'Bajo: apunta al 20% mínimo' && savingsComment('negative') === 'Negativo: gastas más de lo que ingresas');
 
   const mk = (income: number, expense: number): StatsSummary =>
-    summarizeStats([inc('i', income, 'salary'), exp('e', expense, 'food')], { currency: 'Q', excludeUnclassified: false });
+    summarizeStats([inc('i', income, 'salary'), exp('e', expense, 'food')], { currency: 'Q' });
   check('nivel: 20 % exacto = great', savingsLevel(mk(1000, 800)) === 'great');
   check('nivel: 19.9 % = low', savingsLevel(mk(1000, 801)) === 'low');
   check('nivel: 0 % exacto = low', savingsLevel(mk(1000, 1000)) === 'low');
@@ -167,7 +165,7 @@ console.log('Ahorro y categorías');
   const big = summarizeStats([
     inc('i', 5000, 'salary'),
     exp('a', 333.33, 'food'), exp('b', 333.33, 'transport'), exp('c', 333.34, 'rent'), exp('d', 100, 'food'), exp('e', 900, 'other'),
-  ], { currency: 'Q', excludeUnclassified: false });
+  ], { currency: 'Q' });
   const sumPct = big.expenseByCategory.reduce((a, c) => a + c.pct, 0);
   check('porcentajes suman unos 100', Math.abs(sumPct - 100) < 0.1, String(sumPct));
   check('categorías de mayor a menor', big.expenseByCategory.map(c => c.id).join(',') === 'other,food,rent,transport', big.expenseByCategory.map(c => c.id).join(','));
@@ -188,25 +186,25 @@ console.log('Ahorro y categorías');
   check('explicar negativo', t2[0] === 'Gastaste Q 500 más de lo que entró: Q 1,000 de ingresos contra Q 1,500 de gastos.', t2[0]);
   const t3 = explainSavings(none, label);
   check('explicar sin ingresos', t3[0] === 'Todavía no registras ingresos en quetzales en este período, así que tu ahorro es igual a tus gastos, en negativo.', t3[0]);
-  const t4 = explainSavings(summarizeStats([], { currency: 'Q', excludeUnclassified: false }), label);
+  const t4 = explainSavings(summarizeStats([], { currency: 'Q' }), label);
   check('explicar vacío', t4.length === 1 && t4[0] === 'No hay ingresos ni gastos en quetzales en este período.', t4.join('|'));
-  const usd = summarizeStats([inc('i', 100, 'salary', '2026-07-10', { currency: 'USD' }), exp('e', 30, 'food', '2026-07-10', { currency: 'USD' })], { currency: 'USD', excludeUnclassified: false });
+  const usd = summarizeStats([inc('i', 100, 'salary', '2026-07-10', { currency: 'USD' }), exp('e', 30, 'food', '2026-07-10', { currency: 'USD' })], { currency: 'USD' });
   const t5 = explainSavings(usd, label);
   check('explicar con USD usa $', t5[0] === 'Te quedó $ 70: entró $ 100 y gastaste $ 30.', t5[0]);
   check('explicar nombra la categoría principal con la etiqueta', t5[1].includes('Comida'), t5[1]);
-  check('explicar vacío en dólares', explainSavings(summarizeStats([], { currency: 'USD', excludeUnclassified: false }), label)[0] === 'No hay ingresos ni gastos en dólares en este período.');
+  check('explicar vacío en dólares', explainSavings(summarizeStats([], { currency: 'USD' }), label)[0] === 'No hay ingresos ni gastos en dólares en este período.');
 
-  const withT = summarizeStats([inc('i', 2000, 'salary'), exp('e', 500, 'food'), exp('t', 300, 'transfer', '2026-07-10', { source: 'sms' })], { currency: 'Q', excludeUnclassified: false });
+  // D-1: la transferencia por aclarar no suma (el ahorro ya sale sin ella) y se avisa con una sola frase.
+  const withT = summarizeStats([inc('i', 2000, 'salary'), exp('e', 500, 'food'), exp('t', 300, 'transfer', '2026-07-10', { source: 'sms' })], { currency: 'Q' });
   const t6 = explainSavings(withT, label);
-  check('explicar: transferencias contadas', t6.some(x => x === 'Q 300 de tus gastos son transferencias sin clasificar. Si fue dinero entre tus cuentas, al aclararlo tu ahorro quedaría en Q 1,500.'), t6.join('|'));
-  const exclT = summarizeStats([inc('i', 2000, 'salary'), exp('e', 500, 'food'), exp('t', 300, 'transfer', '2026-07-10', { source: 'sms' })], { currency: 'Q', excludeUnclassified: true });
-  const t7 = explainSavings(exclT, label);
-  check('explicar: transferencias excluidas', t7[t7.length - 1] === 'No se cuentan Q 300 en transferencias sin clasificar (interruptor «Sin transferencias»).', t7.join('|'));
-  check('explicar: excluidas no repite el aviso de contadas', !t7.some(x => x.includes('al aclararlo')));
-  const inT = summarizeStats([inc('i', 1000, 'salary'), inc('t', 200, 'transfer_in', '2026-07-10', { source: 'sms' }), exp('e', 100, 'food')], { currency: 'Q', excludeUnclassified: false });
-  check('explicar: ingresos sin clasificar', explainSavings(inT, label).some(x => x.startsWith('Q 200 de tus ingresos son transferencias sin clasificar')));
+  check('explicar: el ahorro no cuenta la transferencia por aclarar', t6[0] === 'Te quedó Q 1,500: entró Q 2,000 y gastaste Q 500.', t6[0]);
+  check('explicar: aviso de por aclarar', t6[t6.length - 1] === 'Hay Q 300 en transferencias por aclarar que no se cuentan aquí. Si alguna fue a otra persona, al aclararla se suma como gasto.', t6.join('|'));
+  check('explicar: sin la frase del interruptor', !t6.some(x => x.includes('interruptor') || x.includes('al aclararlo tu ahorro')));
+  const inT = summarizeStats([inc('i', 1000, 'salary'), inc('t', 200, 'transfer_in', '2026-07-10', { source: 'sms' }), exp('e', 100, 'food')], { currency: 'Q' });
+  check('explicar: ingresos por aclarar', explainSavings(inT, label).some(x => x.startsWith('Hay Q 200 en transferencias por aclarar')));
+  check('explicar: el ingreso por aclarar no suma', inT.income === 1000, String(inT.income));
 
-  const all = [...t1, ...t2, ...t3, ...t4, ...t5, ...t6, ...t7];
+  const all = [...t1, ...t2, ...t3, ...t4, ...t5, ...t6];
   check('el texto no usa voseo', !all.some(x => /\b(vos|tenés|podés|gastaste vos)\b/i.test(x)));
 }
 

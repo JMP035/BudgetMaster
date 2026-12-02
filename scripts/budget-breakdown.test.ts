@@ -47,7 +47,8 @@ const txs: Transaction[] = [
   tx('i1', 'salary', 5000, d(2026, 11, 1), { type: 'income' }),
   tx('t1', 'food', 300, d(2026, 11, 2), { type: 'transfer' }),
   tx('t2', 'transfer', 400, d(2026, 11, 3), { transferPairId: 'tp1' }),
-  tx('t3', 'transfer', 150, d(2026, 11, 4)),                    // salida por transferencia sin par
+  tx('t3', 'transfer', 150, d(2026, 11, 4)),                    // salida por transferencia sin par, anotada a mano (sí cuenta)
+  tx('t4', 'transfer', 600, d(2026, 11, 4), { source: 'sms' }),  // D-1: SMS de transferencia por aclarar (no cuenta)
   tx('bad', 'food', 1, d(2026, 11, 13), { date: 'no-es-fecha' }),  // fecha inválida
 ];
 
@@ -84,7 +85,8 @@ check('custom: USD ordenado por fecha desc', cu.foreign[0].txs.map(t => t.id).jo
 check('el ingreso no aparece', !map.has('salary'));
 check('transferencia con type transfer no suma a food', !food.qTxs.some(t => t.id === 't1'));
 const trf = map.get('transfer')!;
-check('transferencia con par no cuenta; la sin par sí queda en su categoría', trf.qTotal === 150 && trf.qTxs.length === 1 && trf.qTxs[0].id === 't3');
+check('transferencia con par no cuenta; la manual sin par sí queda en su categoría', trf.qTotal === 150 && trf.qTxs.length === 1 && trf.qTxs[0].id === 't3');
+check('D-1: la transferencia de SMS por aclarar no entra al desglose', !trf.qTxs.some(t => t.id === 't4'));
 
 // ── Suma de monedas extranjeras (resumen superior) ──
 const ft = foreignTotalsOf(map);
@@ -94,11 +96,12 @@ check('totales extranjeros: USD 36.98 y EUR 5, en ese orden',
 
 // ── Categorías sin presupuesto ──
 const unc = uncoveredCategories(map, ['food']);
-check('sin presupuesto: no incluye food ni transfer', !unc.some(e => e.categoryId === 'food' || e.categoryId === 'transfer'));
-check('sin presupuesto: orden por total Q desc (restaurant, custom, groceries)',
-  unc.map(e => e.categoryId).join(',') === 'restaurant,custom_123,groceries', unc.map(e => e.categoryId).join(','));
+// D-1: el registro manual de «Transferencia» ahora sí se lista (antes se ocultaba «transfer»); el SMS por aclarar no llega.
+check('sin presupuesto: no incluye food; sí la Transferencia manual', !unc.some(e => e.categoryId === 'food') && unc.some(e => e.categoryId === 'transfer'));
+check('sin presupuesto: orden por total Q desc (restaurant, transfer, custom, groceries)',
+  unc.map(e => e.categoryId).join(',') === 'restaurant,transfer,custom_123,groceries', unc.map(e => e.categoryId).join(','));
 check('sin presupuesto: incluye la que solo tiene gasto en EUR', unc.some(e => e.categoryId === 'groceries'));
-const unc2 = uncoveredCategories(map, ['food', 'restaurant', 'custom_123', 'groceries']);
+const unc2 = uncoveredCategories(map, ['food', 'restaurant', 'custom_123', 'groceries', 'transfer']);
 check('sin presupuesto: vacío si todo tiene presupuesto', unc2.length === 0);
 
 // ── Sin movimientos ──

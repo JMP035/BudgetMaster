@@ -3,11 +3,14 @@
 //
 // Reglas:
 //  - Solo gastos (type === 'expense') con fecha dentro del período [start, end].
-//  - Las transferencias (type 'transfer' o con transferPairId) no cuentan.
+//  - Lo que está fuera de los totales no cuenta (SpendingRules.isOutOfTotals): traslados entre cuentas propias,
+//    pares, pagos de tarjeta y transferencias de SMS por aclarar. Un registro manual con categoría
+//    «Transferencia» SÍ cuenta (la persona lo anotó como gasto).
 //  - El total «en Q» solo suma movimientos en quetzales (igual que el límite del presupuesto).
 //    Los de otra moneda NO se convierten: van aparte, agrupados por su propia moneda.
 
 import type { Transaction } from './storage';
+import { isOutOfTotals } from './SpendingRules';
 
 export interface PeriodRange { start: Date; end: Date }
 
@@ -56,8 +59,9 @@ export function currencyNoun(c: string): string {
   return c;
 }
 
+/** Fuera de los totales de gasto e ingreso (neutro o transferencia por aclarar). Ver SpendingRules. */
 export function isTransferLike(t: Transaction): boolean {
-  return t.type === 'transfer' || !!t.transferPairId;
+  return isOutOfTotals(t);
 }
 
 const byDateDesc = (a: Transaction, b: Transaction) => +new Date(b.date) - +new Date(a.date);
@@ -112,8 +116,8 @@ export function foreignTotalsOf(map: Map<string, CategoryBreakdown>): { currency
 }
 
 /**
- * Categorías con gasto en el período que NO tienen presupuesto, ordenadas por total en Q
- * (mayor primero). La categoría «transfer» (salidas por transferencia) no se lista.
+ * Categorías con gasto en el período que NO tienen presupuesto, ordenadas por total en Q (mayor primero).
+ * Las transferencias por aclarar ya no llegan al desglose; un registro manual de «Transferencia» sí se lista.
  */
 export function uncoveredCategories(
   map: Map<string, CategoryBreakdown>,
@@ -122,6 +126,6 @@ export function uncoveredCategories(
   const budgeted = new Set(budgetedIds);
   const firstForeign = (e: CategoryBreakdown) => (e.foreign.length ? e.foreign[0].total : 0);
   return [...map.values()]
-    .filter(e => !budgeted.has(e.categoryId) && e.categoryId !== 'transfer')
+    .filter(e => !budgeted.has(e.categoryId))
     .sort((a, b) => b.qTotal - a.qTotal || firstForeign(b) - firstForeign(a) || a.categoryId.localeCompare(b.categoryId));
 }

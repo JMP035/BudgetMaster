@@ -43,6 +43,7 @@ import type { StatusTone } from "../services/IncomeSourceView";
 import { sanitizePayRules } from "../services/PayCalendar";
 import { debtsNotInFixed, scheduledDebts, sumDebts } from "../services/CardStatement";
 import { isSplitCycle, periodCategoryLimit, periodUnitName } from "../services/PeriodBudget";
+import { countsAsExpense } from "../services/SpendingRules";
 
 // ─────────────────────────────────────────────────────────────
 // BARRA DE PROGRESO ANIMADA
@@ -797,7 +798,7 @@ function CategoryBudgetTab({
     const fp = getCurrentFinancialPeriod(settings);
     const periodTx = transactions.filter(t => {
         const d = new Date(t.date);
-        return d >= fp.start && d <= fp.end && t.type === 'expense' && (t.currency === 'Q' || !t.currency);
+        return d >= fp.start && d <= fp.end && countsAsExpense(t) && (t.currency === 'Q' || !t.currency);
     });
 
     const allCats = getAllExpenseCategories(settings.customCategories);

@@ -45,6 +45,9 @@ import { fmtDM, incomeQOf, spentQOf, txsInPeriod } from "../services/Notificatio
 import { computeFinancialScore } from "../services/FinancialScore";
 import type { ScoreFactor, ScoreResult } from "../services/FinancialScore";
 import { isTransferLike } from "../services/BudgetBreakdown";
+import { countsAsExpense, countsAsIncome, isPendingTransfer, pendingTransfersOf } from "../services/SpendingRules";
+import { movableAccounts, pendingTransferItems } from "../services/TransferQuestions";
+import TransferQuestionsModal from "./TransferQuestionsModal";
 import { periodBudgetLimit } from "../services/PeriodBudget";
 import {
     capacityBasisText, capacityChipText, capacityLevelLabel, capacityPct, capacityTone, dueInText,
@@ -771,6 +774,7 @@ export default function DashboardScreen({
     const fixedRef = useTutorialRef('dash_fixed');
     const recentRef = useTutorialRef('dash_recent');
     const capacityRef = useTutorialRef('dash_capacity');
+    const pendingTransfersRef = useTutorialRef('dash_pending_transfers');
     const tutScroll = useTutorialScroll('dashboard');
 
     // ── PERÍODO FINANCIERO REAL ───────────────────────────────
@@ -790,6 +794,7 @@ export default function DashboardScreen({
     const [showPeriodNotice, setShowPeriodNotice] = useState(false);
     const [incomeSources, setIncomeSources] = useState<IncomeSource[]>([]);
     const [showCapacity, setShowCapacity] = useState(false);
+    const [showTransferQ, setShowTransferQ] = useState(false);
 
     // Semáforo de capacidad de pago: la tarjeta con el pago más próximo. Las fuentes de ingreso no llegan por props.
     useEffect(() => {
@@ -1068,8 +1073,8 @@ export default function DashboardScreen({
     // El saldo es opcional: solo cuentan las cuentas que lo llevan (modo distinto de 'none'). Sin ninguna, se estima.
     const hasAccounts = accounts.some(a => a.isActive && a.type !== "credit" && isBalanceTracked(a));
     const { totalQ: accNetQ, totalUSD: accNetUSD, totalEUR: accNetEUR, totalGBP: accNetGBP } = calcNetWorthFromAccounts(accounts.filter(a => a.isActive), settings.exchangeRate);
-    const allIncQ = transactions.filter(t => t.type === "income" && (t.currency === "Q" || !t.currency)).reduce((s, t) => s + t.amount, 0);
-    const allExpQ = transactions.filter(t => t.type === "expense" && (t.currency === "Q" || !t.currency)).reduce((s, t) => s + t.amount, 0);
+    const allIncQ = transactions.filter(t => countsAsIncome(t) && (t.currency === "Q" || !t.currency)).reduce((s, t) => s + t.amount, 0);
+    const allExpQ = transactions.filter(t => countsAsExpense(t) && (t.currency === "Q" || !t.currency)).reduce((s, t) => s + t.amount, 0);
     const netQ = hasAccounts ? accNetQ : (settings.externalSavings || 0) + (allIncQ - allExpQ);
     const netUSD = hasAccounts ? accNetUSD : (settings.externalSavingsUSD || 0);
     const netEUR = hasAccounts ? accNetEUR : 0;
@@ -1095,13 +1100,29 @@ export default function DashboardScreen({
     });
     const chartData = months.map(mo =>
         transactions.filter(t =>
-            t.type === "expense" && (t.currency === "Q" || !t.currency) &&
+            countsAsExpense(t) && (t.currency === "Q" || !t.currency) &&
             new Date(t.date).getMonth() === mo.month && new Date(t.date).getFullYear() === mo.year
         ).reduce((s, t) => s + t.amount, 0)
     );
 
     const recent = [...transactions].sort((a, b) => +new Date(b.date) - +new Date(a.date)).slice(0, 5);
     const smsOn = isSmsFeatureOn(settings);
+
+    // D-1: transferencias de SMS sin destino del período: no cuentan en el anillo hasta que se aclaren.
+    const pending = pendingTransfersOf(periodTx);
+    const pendingText = (() => {
+        const usd = pending.outUSD + pending.inUSD;
+        return `Por aclarar: ${formatMoney(pending.outQ + pending.inQ, "Q")}${usd > 0 ? ` · ${formatMoney(usd, "USD")}` : ""}. Son transferencias que todavía no cuentan como gasto ni como ingreso.`;
+    })();
+    // «Aclarar»: el Centro de revisión completo si se puede (SMS y 2 cuentas); si no, directo a las preguntas.
+    const openPendingTransfers = () => {
+        if (smsOn && movableAccounts(accounts).length >= 2) {
+            setPendingResult(null);
+            setShowPending(true);
+        } else {
+            setShowTransferQ(true);
+        }
+    };
 
     return (
         <View style={s.root}>
@@ -1328,6 +1349,18 @@ export default function DashboardScreen({
                     <Text style={{ color: C.textMuted, fontSize: 10, marginBottom: 16 }}>{period.label}</Text>
                     <BudgetRing spent={expenseQ} limit={budgetPeriod} currency="Q" />
                 </GlassCard>
+                <View ref={pendingTransfersRef} collapsable={false}>
+                    {pending.count > 0 && (
+                        <InlineNotice
+                            variant="warning"
+                            icon="help-circle-outline"
+                            text={pendingText}
+                            actionLabel="Aclarar"
+                            onAction={openPendingTransfers}
+                            style={s.pendingNotice}
+                        />
+                    )}
+                </View>
             </View>
 
             {/* SEMÁFORO DE CAPACIDAD DE PAGO (solo con tarjetas con corte y pago) */}
@@ -1372,7 +1405,9 @@ export default function DashboardScreen({
                 ) : recent.map(tx => {
                     const cat = getCat(tx.category, settings.customCategories, tx.type);
                     const txCurrency = tx.currency || "Q";
-                    const isTransfer = tx.type === "transfer";
+                    // Una transferencia por aclarar se ve como transferencia (no suma) con la etiqueta «por aclarar».
+                    const pendingT = isPendingTransfer(tx);
+                    const isTransfer = tx.type === "transfer" || pendingT;
                     return (
                         <View key={tx.id} style={s.txItem}>
                             <View style={[s.txIcon, { backgroundColor: isTransfer ? C.primary + "22" : cat.color + "22", borderColor: isTransfer ? C.primary + "44" : cat.color + "44", shadowColor: isTransfer ? C.primary : cat.color }]}>
@@ -1384,7 +1419,8 @@ export default function DashboardScreen({
                                     <Text style={s.txDate}>{new Date(tx.date).toLocaleDateString("es-GT", { day: "2-digit", month: "short" })}</Text>
                                     {tx.bank && <View style={s.bankBadge}><Text style={s.bankBadgeTxt}>{tx.bank}</Text></View>}
                                     {txCurrency !== "Q" && <View style={[s.bankBadge, { backgroundColor: C.fx + "22" }]}><Text style={[s.bankBadgeTxt, { color: C.fx }]}>{txCurrency}</Text></View>}
-                                    {isTransfer && <View style={[s.bankBadge, { backgroundColor: C.primary + "22" }]}><Text style={[s.bankBadgeTxt, { color: C.primaryLight }]}>TRANSFER</Text></View>}
+                                    {isTransfer && !pendingT && <View style={[s.bankBadge, { backgroundColor: C.primary + "22" }]}><Text style={[s.bankBadgeTxt, { color: C.primaryLight }]}>TRANSFER</Text></View>}
+                                    {pendingT && <View style={[s.bankBadge, { backgroundColor: C.warning + "22" }]}><Text style={[s.bankBadgeTxt, { color: C.warning }]}>por aclarar</Text></View>}
                                 </View>
                             </View>
                             <Money
@@ -1427,6 +1463,16 @@ export default function DashboardScreen({
                     onChanged={() => { onRefresh(); StorageService.getSmsInbox().then(i => setInboxCount(i.length)).catch(() => { }); }}
                 />
             )}
+            <TransferQuestionsModal
+                visible={showTransferQ}
+                items={pendingTransferItems(transactions)}
+                transactions={transactions}
+                accounts={accounts}
+                exchangeRate={settings.exchangeRate}
+                creditInstallments={creditInstallments}
+                onClose={() => setShowTransferQ(false)}
+                onChanged={() => onRefresh()}
+            />
             {smsOn && (
                 <SmsInboxModal
                     visible={showInbox}
@@ -1453,6 +1499,7 @@ const s = StyleSheet.create({
     periodRow: { flexDirection: "row", flexWrap: "wrap", alignItems: "center", columnGap: 6, rowGap: 2 },
     logoBox: { width: 40, height: 40, borderRadius: 12, backgroundColor: C.primary, alignItems: "center", justifyContent: "center", borderWidth: 1, borderTopColor: C.primaryGlow, borderLeftColor: C.primaryLight, borderRightColor: C.primaryDark, borderBottomColor: C.primaryDark },
     periodProgress: { color: C.accent, fontSize: 11, fontWeight: "700" },
+    pendingNotice: { marginTop: -4, marginBottom: 14 },
     periodBadge: { flexDirection: "row", alignItems: "center", borderWidth: 1, borderRadius: 12, padding: 10, marginBottom: 14, flexWrap: "wrap" },
     greeting: { color: C.text, fontSize: 22, fontWeight: "800", letterSpacing: 0.3, flex: 1, minWidth: 0 },
     month: { color: C.textPrimary, fontSize: 12, letterSpacing: 0.5, fontWeight: "700", flexShrink: 1 },

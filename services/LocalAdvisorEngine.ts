@@ -13,6 +13,8 @@ import { categoryLabelOf, EXPENSE_CATEGORIES } from '../categories';
 import { QuoteTone, randomQuote, dailyQuote } from './FinancialQuotes';
 import { fixedCycleConfig, fixedDueInfo } from './FixedCycle';
 import { DebtLoad, isLiveInstallment, monthlyDebtLoad } from './DebtLoad';
+import { countsAsExpense, countsAsIncome, pendingTransfersOf } from './SpendingRules';
+import type { PendingTransfers } from './SpendingRules';
 
 const MONTHS_SHORT_ES = ['ene', 'feb', 'mar', 'abr', 'may', 'jun', 'jul', 'ago', 'sep', 'oct', 'nov', 'dic'];
 
@@ -174,6 +176,8 @@ export interface LocalMetrics {
     tone: QuoteTone;
     hasAnyData: boolean;
     settings: UserSettings;
+    /** Transferencias por aclarar del período (no cuentan como gasto ni como ingreso; ver SpendingRules). */
+    pending: PendingTransfers;
 }
 
 export function computeLocalMetrics(
@@ -213,17 +217,17 @@ export function computeLocalMetrics(
     const projected = dailyRate * fp.daysTotal;
 
     const prevTx = transactions.filter(t => { const d = new Date(t.date); return d >= fp.prevStart && d <= fp.prevEnd; });
-    const prevExpQ = prevTx.filter(t => t.type === 'expense' && isQ(t)).reduce((s, t) => s + t.amount, 0);
-    const prevIncomeQ = prevTx.filter(t => t.type === 'income' && isQ(t)).reduce((s, t) => s + t.amount, 0);
+    const prevExpQ = prevTx.filter(t => countsAsExpense(t) && isQ(t)).reduce((s, t) => s + t.amount, 0);
+    const prevIncomeQ = prevTx.filter(t => countsAsIncome(t) && isQ(t)).reduce((s, t) => s + t.amount, 0);
 
     const samePointEnd = new Date(fp.prevStart.getTime() + fp.daysPassed * 86400000);
     const prevSamePointExpQ = prevTx
-        .filter(t => t.type === 'expense' && isQ(t) && new Date(t.date) <= samePointEnd)
+        .filter(t => countsAsExpense(t) && isQ(t) && new Date(t.date) <= samePointEnd)
         .reduce((s, t) => s + t.amount, 0);
 
     // Categorías del período actual
     const catMap: Record<string, number> = {};
-    periodTx.filter(t => t.type === 'expense' && isQ(t)).forEach(t => {
+    periodTx.filter(t => countsAsExpense(t) && isQ(t)).forEach(t => {
         catMap[t.category] = (catMap[t.category] || 0) + t.amount;
     });
     const catTotals = Object.entries(catMap)
@@ -237,7 +241,7 @@ export function computeLocalMetrics(
     // Categorías del período anterior, a la misma altura
     const prevCatMap: Record<string, number> = {};
     prevTx
-        .filter(t => t.type === 'expense' && isQ(t) && new Date(t.date) <= samePointEnd)
+        .filter(t => countsAsExpense(t) && isQ(t) && new Date(t.date) <= samePointEnd)
         .forEach(t => { prevCatMap[t.category] = (prevCatMap[t.category] || 0) + t.amount; });
     const prevCatSamePoint = prevCatMap;
 
@@ -269,7 +273,7 @@ export function computeLocalMetrics(
     const budgetAlerts = categoryBudgets
         .filter(cb => cb.limit > 0)
         .map(cb => {
-            const spent = periodTx.filter(t => t.type === 'expense' && t.category === cb.categoryId && isQ(t)).reduce((s, t) => s + t.amount, 0);
+            const spent = periodTx.filter(t => countsAsExpense(t) && t.category === cb.categoryId && isQ(t)).reduce((s, t) => s + t.amount, 0);
             const limit = periodCategoryLimit(cb.limit, settings.paymentCycle);
             const pctB = Math.round((spent / limit) * 100);
             return { id: cb.categoryId, label: categoryLabelOf(cb.categoryId, settings.customCategories, 'expense'), spent, limit, pctB };
@@ -289,6 +293,7 @@ export function computeLocalMetrics(
     }
 
     const hasAnyData = periodTx.length > 0 || hasBudget;
+    const pending = pendingTransfersOf(periodTx);
 
     return {
         fp, now, daysLeft, nextPayDate, periodTx, expenseQ, incomeQ, net,
@@ -297,13 +302,21 @@ export function computeLocalMetrics(
         fixedActive, fixedPendingList, fixedTotalQ, fixedPendingQ, fixedPendingHasUSD,
         installTotal, debt, installmentsPendingQ, activeInstallments, totalBalance,
         activeAccounts: activeAccountsAll, activeGoals, completedGoalsCount,
-        budgetLimit, budgetAlerts, tone, hasAnyData, settings,
+        budgetLimit, budgetAlerts, tone, hasAnyData, settings, pending,
     };
 }
 
 // ─────────────────────────────────────────────────────────────
 // 4e. FRASES DE ESTADO REUTILIZABLES (privadas)
 // ─────────────────────────────────────────────────────────────
+/** D-1: las transferencias por aclarar no cuentan como gasto; se avisan para que la cifra no engañe. '' si no hay. */
+function pendingLine(m: LocalMetrics): string {
+    const p = m.pending;
+    if (!p || p.count === 0) return '';
+    if (p.outQ > 0) return `Hay ${fmtQ(p.outQ)} en transferencias por aclarar que no cuento como gasto; acláralas en el Centro de revisión.`;
+    return `Hay ${plural(p.count, 'transferencia por aclarar', 'transferencias por aclarar')} que no cuento como gasto ni como ingreso; acláralas en el Centro de revisión.`;
+}
+
 /** A4: lo pendiente en gastos fijos incluye los de dólares convertidos a Q (Presupuesto los muestra aparte). */
 const FIXED_USD_NOTE = ' (incluye los fijos en dólares, convertidos a Q)';
 
@@ -531,7 +544,7 @@ export function getLocalResponse(
             const pctOfTotal = m.expenseQ > 0 ? Math.round((amount / m.expenseQ) * 100) : 0;
             const prevAmt = m.prevCatSamePoint[catId] || 0;
 
-            const catTx = m.periodTx.filter(t => t.type === 'expense' && t.category === catId && (t.currency === 'Q' || !t.currency));
+            const catTx = m.periodTx.filter(t => countsAsExpense(t) && t.category === catId && (t.currency === 'Q' || !t.currency));
             const biggest = [...catTx].sort((a, b) => b.amount - a.amount)[0];
 
             const parts: string[] = [];
@@ -752,6 +765,8 @@ export function getLocalResponse(
         const parts: string[] = [];
         parts.push(budgetLine(m));
         parts.push(`Ingresos del período: ${fmtQ(m.incomeQ)}.`);
+        const pend = pendingLine(m);
+        if (pend) parts.push(pend);
         const perDay = perDayLine(m);
         if (perDay) parts.push(perDay);
         if (m.fixedPendingQ > 0) parts.push(`Gastos fijos pendientes: ${fmtQ(m.fixedPendingQ)}${m.fixedPendingHasUSD ? FIXED_USD_NOTE : ''}.`);
@@ -814,7 +829,7 @@ export function buildLocalOpening(
         return `${line1}\n\nTodavía no tengo movimientos en ${m.fp.label}. Registra un gasto o define tu presupuesto en Ajustes y te doy el análisis completo.`;
     }
 
-    const line2 = `${budgetLine(m)} ${perDayLine(m)}`.trim();
+    const line2 = `${budgetLine(m)} ${perDayLine(m)} ${pendingLine(m)}`.replace(/ +/g, ' ').trim();
 
     let line3 = '';
     const budgetAlert100 = m.budgetAlerts.find(b => b.pctB >= 100);

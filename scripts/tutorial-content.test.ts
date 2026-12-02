@@ -27,6 +27,31 @@ const baseline: Record<string, Snapshot> = JSON.parse(fs.readFileSync(path.join(
  * Cada entrada: tutorial → palabra → por qué.
  */
 const ALLOWED_MISSING: Record<string, Record<string, string>> = {
+  tutorial_stats: {
+    avisa: 'D-1: se quitó el interruptor; las transferencias por aclarar no suman',
+    sea: 'D-1: se quitó el interruptor; las transferencias por aclarar no suman',
+    interruptor: 'D-1: se quitó el interruptor; las transferencias por aclarar no suman',
+    quita: 'D-1: se quitó el interruptor; las transferencias por aclarar no suman',
+    mientras: 'D-1: se quitó el interruptor; las transferencias por aclarar no suman',
+    tanto: 'D-1: se quitó el interruptor; las transferencias por aclarar no suman',
+    borrar: 'D-1: se quitó el interruptor; las transferencias por aclarar no suman',
+    nada: 'D-1: se quitó el interruptor; las transferencias por aclarar no suman',
+    funciona: 'D-1: se quitó el interruptor; las transferencias por aclarar no suman',
+    cualquier: 'D-1: se quitó el interruptor; las transferencias por aclarar no suman',
+    eliges: 'D-1: se quitó el interruptor; las transferencias por aclarar no suman',
+    contar: 'D-1: se quitó el interruptor; las transferencias por aclarar no suman',
+    como: 'D-1: se quitó el interruptor; las transferencias por aclarar no suman',
+    cambia: 'D-1: se quitó el interruptor; las transferencias por aclarar no suman',
+    'regístralo': 'D-1: se quitó el interruptor; las transferencias por aclarar no suman',
+    transferir: 'D-1: se quitó el interruptor; las transferencias por aclarar no suman',
+  },
+  tutorial_saldos: {
+    tuya: 'D-1: se quitó el interruptor; las transferencias por aclarar no suman (sal_5: ya no «deja de contar» al elegir la cuenta: no contaba desde antes; se acorta para las dos viñetas nuevas)',
+    elegida: 'D-1: se quitó el interruptor; las transferencias por aclarar no suman (sal_5: ya no «deja de contar» al elegir la cuenta: no contaba desde antes; se acorta para las dos viñetas nuevas)',
+    deja: 'D-1: se quitó el interruptor; las transferencias por aclarar no suman (sal_5: ya no «deja de contar» al elegir la cuenta: no contaba desde antes; se acorta para las dos viñetas nuevas)',
+    contar: 'D-1: se quitó el interruptor; las transferencias por aclarar no suman (sal_5: ya no «deja de contar» al elegir la cuenta: no contaba desde antes; se acorta para las dos viñetas nuevas)',
+    opciones: 'D-1: se quitó el interruptor; las transferencias por aclarar no suman (sal_5: ya no «deja de contar» al elegir la cuenta: no contaba desde antes; se acorta para las dos viñetas nuevas)',
+  },
   tutorial_cuentas: {
     etiqueta: 'patrón aprobado: «la etiqueta «Automático»» pasa a la viñeta «Automático»: …',
     demás: 'patrón aprobado: «en las demás cuentas» se escribe «en las cuentas que no son «Automático»» (al pasar a viñetas «las demás» pierde su referencia)',

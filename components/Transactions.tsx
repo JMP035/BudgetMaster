@@ -30,6 +30,9 @@ import { HelpButton } from "./HelpButton";
 import InstallmentModal from "./InstallmentModal";
 import FixedExpenseLinkSheet from "./FixedExpenseLinkSheet";
 import { NewCategorySheet } from "./NewCategorySheet";
+import TransferQuestionsModal from "./TransferQuestionsModal";
+import { isPendingTransfer } from "../services/SpendingRules";
+import { pendingTransferItems } from "../services/TransferQuestions";
 
 /** Pausa entre cerrar un sheet y abrir otro (Android no admite dos modales a la vez). */
 const SWITCH_DELAY_MS = 250;
@@ -89,11 +92,11 @@ function DetailModal({ tx, settings, smsOn, transactions, accounts, fixedExpense
     }, [canLinkIncome, tx.incomeSourceId]);
     const linkedSource = tx.incomeSourceId ? incomeSources.find(x => x.id === tx.incomeSourceId) : undefined;
 
-    // Una sola ventana a la vez: el detalle y «Nueva categoría» se alternan con una pausa ('none' = entre ambos).
-    const [phase, setPhase] = useState<'detail' | 'newCat' | 'none'>('detail');
+    // Una sola ventana a la vez: el detalle, «Nueva categoría» y «¿A qué cuenta fue?» se alternan con una pausa ('none' = entre ambos).
+    const [phase, setPhase] = useState<'detail' | 'newCat' | 'transferQ' | 'none'>('detail');
     const phaseTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
     useEffect(() => () => { if (phaseTimer.current) clearTimeout(phaseTimer.current); }, []);
-    const goPhase = (next: 'detail' | 'newCat') => {
+    const goPhase = (next: 'detail' | 'newCat' | 'transferQ') => {
         if (phaseTimer.current) clearTimeout(phaseTimer.current);
         setPhase('none');
         phaseTimer.current = setTimeout(() => { setPhase(next); phaseTimer.current = null; }, SWITCH_DELAY_MS);
@@ -207,6 +210,34 @@ function DetailModal({ tx, settings, smsOn, transactions, accounts, fixedExpense
 
     // Transferencia asignada con «¿A qué cuenta fue?» (no es un par ni un pago de tarjeta): se puede deshacer.
     const isAssignedTransfer = tx.type === 'transfer' && !!tx.transferPrev && !tx.transferPairId && !tx.cardPayment;
+
+    // D-1: transferencia de SMS sin destino («por aclarar»: no cuenta) o marcada como externa (sí cuenta).
+    const pendingT = isPendingTransfer(tx);
+    const externalT = !!tx.transferExternal && (tx.type === 'expense' || tx.type === 'income');
+    const [transferQChanged, setTransferQChanged] = useState(false);
+    const [cardInsts, setCardInsts] = useState<CreditInstallment[]>([]);
+    useEffect(() => {
+        if (!pendingT) return;
+        let cancelled = false;
+        StorageService.getCreditInstallments().then(l => { if (!cancelled) setCardInsts(l); }).catch(() => { });
+        return () => { cancelled = true; };
+    }, [pendingT]);
+    const handleSetExternal = async (external: boolean) => {
+        setSaving(true);
+        try {
+            const next = await StorageService.setTransferExternal(tx.id, external);
+            onReplaceAll(next);
+            onClose();
+        } finally {
+            setSaving(false);
+        }
+    };
+    // Al cerrar «¿A qué cuenta fue?»: si cambió algo se recargan los movimientos (y se cierra el detalle).
+    const closeTransferQ = async () => {
+        if (!transferQChanged) { goPhase('detail'); return; }
+        try { onReplaceAll(await StorageService.getTransactions()); } catch { }
+        onClose();
+    };
     const handleUndoAssigned = async () => {
         setSaving(true);
         try {
@@ -310,6 +341,20 @@ function DetailModal({ tx, settings, smsOn, transactions, accounts, fixedExpense
     };
 
     if (phase === 'none') return null;
+    if (phase === 'transferQ') {
+        return (
+            <TransferQuestionsModal
+                visible
+                items={pendingTransferItems([tx])}
+                transactions={transactions}
+                accounts={accounts}
+                exchangeRate={settings.exchangeRate}
+                creditInstallments={cardInsts}
+                onClose={() => { void closeTransferQ(); }}
+                onChanged={() => setTransferQChanged(true)}
+            />
+        );
+    }
     if (phase === 'newCat') {
         return (
             <NewCategorySheet
@@ -442,6 +487,53 @@ function DetailModal({ tx, settings, smsOn, transactions, accounts, fixedExpense
                         disabled={saving}
                     />
                 </GlassButtonGroup>
+            )}
+            {pendingT && (
+                <View style={m.pendingWrap}>
+                    <InlineNotice
+                        variant="warning"
+                        text={tx.type === 'income'
+                            ? "Por aclarar: no cuenta como ingreso hasta que digas de dónde vino."
+                            : "Por aclarar: no cuenta como gasto hasta que digas a dónde fue."}
+                    />
+                    <GlassButtonGroup direction="column" style={m.smsActions}>
+                        <GlassButton
+                            kind="secondary"
+                            icon="person-outline"
+                            label={tx.type === 'income' ? "Fue un ingreso externo" : "Fue a otra persona"}
+                            onPress={() => { void handleSetExternal(true); }}
+                            disabled={saving}
+                        />
+                        <GlassButton
+                            kind="secondary"
+                            icon="swap-horizontal-outline"
+                            label="Fue entre mis cuentas"
+                            onPress={() => { setTransferQChanged(false); goPhase('transferQ'); }}
+                            disabled={saving}
+                        />
+                    </GlassButtonGroup>
+                </View>
+            )}
+            {externalT && (
+                <View style={m.pendingWrap}>
+                    <View style={m.statusWrap}>
+                        <View style={m.statusChip}>
+                            <Ionicons name="person-outline" size={14} color={C.primaryLight} />
+                            <Text style={m.statusChipTxt} numberOfLines={2}>
+                                {tx.type === 'income' ? "Ingreso externo: cuenta como ingreso" : "A otra persona: cuenta como gasto"}
+                            </Text>
+                        </View>
+                    </View>
+                    <GlassButtonGroup direction="column" style={m.smsActions}>
+                        <GlassButton
+                            kind="ghost"
+                            icon="arrow-undo-outline"
+                            label="Volver a «por aclarar»"
+                            onPress={() => { void handleSetExternal(false); }}
+                            disabled={saving}
+                        />
+                    </GlassButtonGroup>
+                </View>
             )}
 
             {/* CATEGORÍA EDITABLE */}
@@ -795,6 +887,11 @@ export function TxCard({ tx, settings, smsOn, onDelete, onPress, accountName }: 
                                 <Text style={s.smsBadgeTxt}>SMS</Text>
                             </View>
                         )}
+                        {isPendingTransfer(tx) && (
+                            <View style={[s.smsBadge, s.pendingBadge]}>
+                                <Text style={[s.smsBadgeTxt, s.pendingBadgeTxt]}>Por aclarar</Text>
+                            </View>
+                        )}
                         {txCurrency !== 'Q' && (
                             <View style={[s.currencyBadge, { backgroundColor: C.fx + "22", borderColor: C.fx + "44" }]}>
                                 <Text style={[s.currencyBadgeTxt, { color: C.fx }]}>{txCurrency}</Text>
@@ -1090,6 +1187,8 @@ const s = StyleSheet.create({
     accBadgeTxt: { color: C.textPrimary, fontSize: 9, fontWeight: "800" },
     smsBadge: { backgroundColor: C.accent + "22", borderRadius: 4, paddingHorizontal: 4, paddingVertical: 2, borderWidth: 1, borderColor: C.accent + "55" },
     smsBadgeTxt: { color: C.accent, fontSize: 9, fontWeight: "800" },
+    pendingBadge: { backgroundColor: C.warning + "22", borderColor: C.warning + "55" },
+    pendingBadgeTxt: { color: C.warning },
     currencyBadge: { paddingHorizontal: 6, borderRadius: 4, paddingVertical: 2, borderWidth: 1 },
     currencyBadgeTxt: { fontSize: 9, fontWeight: "900" },
 });
@@ -1118,6 +1217,7 @@ const m = StyleSheet.create({
     smsBox: { marginTop: 8, padding: 12, backgroundColor: C.glassInput, borderRadius: 10, borderWidth: 1, borderColor: C.glassInputBorder },
     smsTxt: { color: C.textSub, fontSize: 12, lineHeight: 18 },
     smsActions: { marginTop: 8 },
+    pendingWrap: { marginTop: 12 },
     hint: { color: C.textMuted, fontSize: 11, marginTop: 4, lineHeight: 15 },
     statusWrap: { flexDirection: "row", flexWrap: "wrap", gap: 8, marginTop: 12 },
     statusChip: { flexDirection: "row", alignItems: "center", gap: 6, maxWidth: "100%", paddingHorizontal: 10, paddingVertical: 6, borderRadius: 14, borderWidth: 1, borderColor: C.glassActiveBorder, backgroundColor: C.glassActive },

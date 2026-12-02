@@ -247,5 +247,15 @@ console.log('applyTransferPair / revertTransferPair');
   check('transferPrev conserva type previo', lk[0].transferPrev?.type === 'transfer');
 }
 
+// ═════════════ D-1: marcada «a otra persona» ═════════════
+console.log('transferExternal');
+{
+  const o = outTx('ox', 500, T0, 'BAC', { transferExternal: true });
+  const i = inTx('ix', 500, plusMin(T0, 5), 'GYT');
+  check('una salida marcada «a otra persona» no se empareja', findTransferPairs([o, i], none).length === 0);
+  const i2 = inTx('iy', 500, plusMin(T0, 5), 'GYT', { transferExternal: true });
+  check('una entrada marcada «ingreso externo» no se empareja', findTransferPairs([outTx('oy', 500, T0, 'BAC'), i2], none).length === 0);
+}
+
 console.log(`\n${checks} comprobaciones, ${failures} fallos`);
 if (failures > 0) process.exit(1);

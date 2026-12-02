@@ -21,6 +21,7 @@ import { NewCategorySheet } from "./NewCategorySheet";
 import { formatMoney, shortDateLabel } from "../services/format";
 import { isSmsFeatureOn } from "../services/features";
 import { accountHintText } from "../services/AccountHint";
+import { InlineNotice } from "./InlineNotice";
 
 interface Props {
     onAdd: (tx: Transaction) => void;
@@ -380,6 +381,14 @@ export default function AddScreen({ onAdd, settings, accounts = [] }: Props) {
                                 <Text style={[s.catLbl, { color: C.primaryLight }]} numberOfLines={1}>+ Nueva categoría</Text>
                             </TouchableOpacity>
                         </View>
+                        {/* D-1: un registro a mano con categoría Transferencia SÍ cuenta como gasto o ingreso. */}
+                        {(category === "transfer" || category === "transfer_in") && (
+                            <InlineNotice
+                                variant="info"
+                                text={`Así se cuenta como ${type === "income" ? "ingreso" : "gasto"}. Si moviste dinero entre tus cuentas, usa «Transferir» en Cuentas.`}
+                                style={s.transferNotice}
+                            />
+                        )}
                     </GlassCard>
                 </View>
 
@@ -481,6 +490,7 @@ const s = StyleSheet.create({
     descRow: { flexDirection: "row", alignItems: "center", backgroundColor: C.glassInput, borderWidth: 1, borderColor: C.glassInputBorder, borderRadius: 12, paddingHorizontal: 12, paddingVertical: 4 },
     txtInput: { flex: 1, color: C.text, fontSize: 16, paddingVertical: 10 },
     catGrid: { flexDirection: "row", flexWrap: "wrap", justifyContent: "space-between", gap: 8 },
+    transferNotice: { marginTop: 10 },
     catItem: { width: "31%", alignItems: "center", paddingVertical: 14, borderRadius: 14, borderWidth: 1, borderColor: C.glassInputBorder, backgroundColor: C.glassInput, marginBottom: 8 },
     catItemNew: { borderStyle: "dashed", borderColor: C.glassActiveBorder },
     catLbl: { color: C.textSub, fontSize: 10, marginTop: 6, fontWeight: "600", textAlign: "center" },

@@ -6,6 +6,7 @@ import { storedToLocalDate } from './FixedCycle';
 import type { DebtLoad } from './DebtLoad';
 import { periodBudgetLimit, periodCategoryLimit } from './PeriodBudget';
 import { formatMoney, greetingFor, plural } from './format';
+import { countsAsExpense, countsAsIncome } from './SpendingRules';
 
 /** Período (inicio y fin inclusive; `nextStart` = inicio del siguiente si se conoce). */
 export interface PeriodRange { start: Date; end: Date; nextStart?: Date; }
@@ -94,27 +95,25 @@ export function txsInPeriod(txs: Transaction[], start: Date, end: Date): Transac
   });
 }
 
-/** Los traslados entre cuentas propias y los pagos de tarjeta NUNCA son gasto ni ingreso del período. */
-function isNeutral(t: Transaction): boolean {
-  return t.type === 'transfer' || !!t.transferPairId;
-}
-
-/** Gasto en Q (excluye neutros); con `categoryId` solo esa categoría. */
+/**
+ * Gasto en Q; con `categoryId` solo esa categoría. Los traslados entre cuentas propias, los pagos de tarjeta y las
+ * transferencias por aclarar NUNCA son gasto ni ingreso del período (ver SpendingRules).
+ */
 export function spentQOf(list: Transaction[], categoryId?: string): number {
   let s = 0;
   for (const t of list) {
-    if (t.type !== 'expense' || isNeutral(t) || (t.currency ?? 'Q') !== 'Q') continue;
+    if (!countsAsExpense(t) || (t.currency ?? 'Q') !== 'Q') continue;
     if (categoryId !== undefined && t.category !== categoryId) continue;
     s += t.amount;
   }
   return Math.round(s * 100) / 100;
 }
 
-/** Ingreso en Q (excluye neutros). */
+/** Ingreso en Q (excluye neutros y por aclarar). */
 export function incomeQOf(list: Transaction[]): number {
   let s = 0;
   for (const t of list) {
-    if (t.type !== 'income' || isNeutral(t) || (t.currency ?? 'Q') !== 'Q') continue;
+    if (!countsAsIncome(t) || (t.currency ?? 'Q') !== 'Q') continue;
     s += t.amount;
   }
   return Math.round(s * 100) / 100;

@@ -105,13 +105,14 @@ Es tu centro de mando. De arriba hacia abajo:
 - **Balance por moneda** — ingresos, gastos y neto del período en Q (y en USD si tienes movimientos en dólares).
 - **Comparativa con el período anterior** — cuánto más (rojo) o menos (verde) llevas gastado respecto al período pasado.
 - **Presupuesto del período (anillo)** — porcentaje del presupuesto **del período** ya consumido («% USADO», «de Q …»). Tu presupuesto mensual de Ajustes se reparte según tu ciclo: con ciclo **mensual** o **irregular** el anillo mide el presupuesto completo; con **quincenal** la mitad; con **semanal** 12/52 del mensual. Cambia a amarillo al superar el 80 % y a rojo al excederlo. El porcentaje puede pasar de 100 % (el anillo se ve lleno y en rojo).
+- **Por aclarar** — justo debajo del anillo, si el banco avisó una transferencia sin decir a dónde fue: «Por aclarar: Q … Son transferencias que todavía no cuentan como gasto ni como ingreso.». Esas transferencias no suman en el anillo, el score, Estadísticas, el widget ni el Asesor hasta que las aclares. El botón **«Aclarar»** abre el Centro de revisión (con SMS activos y al menos dos cuentas que no sean tarjeta) o directamente las preguntas «¿A qué cuenta fue?». En «Recientes» se ven como transferencia, con la etiqueta «por aclarar».
 - **Semáforo de capacidad de pago** — aparece debajo del anillo si tienes una tarjeta con día de corte y de pago y algo por pagar. Muestra, para la tarjeta con el pago más próximo, qué parte de lo que tendrás para pagarla ya está comprometida («Capacidad de pago: 62% comprometido»): **verde** («Te alcanza») por debajo del 70 %, **ámbar** («Ojo con este pago») desde el 70 %, **rojo** («Casi al límite») desde el 90 % y «No alcanza» al llegar al 100 %. Tócalo para ver el detalle: lo que tendrás (los saldos de tus cuentas más los ingresos que esperas antes de la fecha de pago, o, si ninguna cuenta lleva saldo, la parte de tu ingreso declarado que toca a un período —el ingreso mensual completo si cobras mensual, la mitad si cobras quincenal y 12/52 si cobras semanal— menos lo que ya gastaste en ese período; el detalle dice cuál se usó), lo que debes hasta esa fecha (estado de la tarjeta, gastos fijos por pagar y otras deudas) y cuánto te queda libre o te falta.
 - **Widgets**: Mis Cuentas (patrimonio, deuda, cuotas del mes), Gastos Fijos (pagados/pendientes, vencidos), Metas de Ahorro (avance).
 - **Gráfica de gastos de los últimos 6 meses** (meses calendario) y **transacciones recientes**.
 
 Desliza hacia abajo (*pull to refresh*) para recargar todos los datos.
 
-> El anillo, el score, los avisos de presupuesto, el resumen diario y el widget usan **la misma cifra de gasto del período**: solo cuentan gastos en quetzales, y los movimientos emparejados como transferencia (por ejemplo, el pago de tu tarjeta) nunca suman.
+> El anillo, el score, los avisos de presupuesto, el resumen diario y el widget usan **la misma cifra de gasto del período**: solo cuentan gastos en quetzales, y los movimientos emparejados como transferencia (por ejemplo, el pago de tu tarjeta) y las **transferencias por aclarar** nunca suman.
 
 ### Barra inferior de navegación
 
@@ -135,7 +136,7 @@ Toca el **botón ➕** de la barra inferior (pantalla «Nueva Transacción», «
 2. **Moneda** — Q, USD, EUR o £. La app lleva balances separados por moneda.
 3. **Monto** — obligatorio y mayor a 0.
 4. **Descripción** (opcional) — por ejemplo «Almuerzo», «Uber», «Salario».
-5. **Categoría** — 22 categorías de gasto (Comida, Restaurantes, Supermercado, Combustible, Streaming…) o 9 de ingreso (Salario, Freelance…), más las personalizadas. Si ninguna te sirve, toca **+ Nueva categoría** (la última casilla de la lista) y la creas ahí mismo: queda elegida para ese movimiento. Las propias se editan tocándolas en Ajustes → Mis Categorías.
+5. **Categoría** — 22 categorías de gasto (Comida, Restaurantes, Supermercado, Combustible, Streaming…) o 9 de ingreso (Salario, Freelance…), más las personalizadas. Si ninguna te sirve, toca **+ Nueva categoría** (la última casilla de la lista) y la creas ahí mismo: queda elegida para ese movimiento. Las propias se editan tocándolas en Ajustes → Mis Categorías. Si eliges **Transferencia**, la app avisa: «Así se cuenta como gasto (o ingreso). Si moviste dinero entre tus cuentas, usa «Transferir» en Cuentas.». Un registro a mano con esa categoría sí cuenta; solo las transferencias que llegan por SMS quedan «por aclarar».
 6. **Cuenta (opcional)** — elige de qué cuenta salió o a cuál entró el dinero, o deja «Sin cuenta». Si pagaste con tarjeta, elige la tarjeta: el cargo se suma a su «Ciclo abierto». Solo las cuentas con saldo «Automático» cambian su saldo con el movimiento; en las demás solo queda ordenado. Una línea debajo de los chips te dice qué pasa con la cuenta elegida. Si todavía no tienes cuentas, verás «Crea tus cuentas y tarjetas en Cuentas para elegirlas aquí.». Para un reintegro o crédito que el banco no avisó, anótalo como Ingreso con la tarjeta: resta del ciclo.
 7. Toca el botón de guardar (dice, por ejemplo, **«Guardar Gasto en Q»**).
 
@@ -183,12 +184,13 @@ Historial completo de transacciones, con:
 
 - **Búsqueda** por descripción, banco o categoría.
 - **Filtros** por tipo (Todos / Gastos / Ingresos) y por moneda (si tienes USD o EUR).
-- Cada tarjeta muestra descripción, fecha, banco, insignias (SMS, moneda) y monto (verde = ingreso, rojo = gasto).
+- Cada tarjeta muestra descripción, fecha, banco, insignias (SMS, moneda, **«Por aclarar»**) y monto (verde = ingreso, rojo = gasto). «Por aclarar» marca una transferencia del banco sin destino: todavía no cuenta como gasto ni como ingreso.
 
 **Toca una transacción** para abrir el detalle, donde puedes:
 - Editar la **descripción**, la **moneda** y la **categoría**. En SMS de gastos puedes activar **«Recordar»** para ese comercio; en SMS de ingresos, **«Recordar para los depósitos de…»** guarda el origen del depósito (banco, cuenta y quién lo envía). La opción **«Aplicar también a N movimientos anteriores de este comercio»** (o «depósitos anteriores de este origen») corrige también los movimientos parecidos que no editaste a mano. Los dos interruptores empiezan apagados: actívalos solo si quieres que la app aprenda o corrija los anteriores.
 - Ver el **SMS original** (si vino de un SMS).
 - Si fue una compra en cuotas, **«Convertir a Visacuota»**.
+- En una **transferencia por aclarar**, el aviso «Por aclarar: no cuenta como gasto hasta que digas a dónde fue.» trae **«Fue a otra persona»** (o «Fue un ingreso externo»), que la suma como gasto (o ingreso), y **«Fue entre mis cuentas»**, que abre «¿A qué cuenta fue?». Si ya la marcaste como externa, ves «A otra persona: cuenta como gasto» y el botón **«Volver a «por aclarar»»**.
 - En un **ingreso**, **«Vincular a fuente de ingreso»** lo asigna a una de tus fuentes (toma su categoría y, si la fuente mueve tu período, el período empieza ese día); **«Quitar vínculo con la fuente»** lo suelta (la categoría se queda).
 - **Eliminarla** (pide confirmación; no se puede deshacer).
 
@@ -319,7 +321,7 @@ Botón **«Transferir»** («Transferir entre mis cuentas»; necesitas al menos 
 - **Otra moneda** (Q↔USD): la app sugiere cuánto recibe la cuenta de destino con el tipo de cambio de Ajustes y lo puedes corregir con lo que realmente recibió. No hay conversión confiable entre USD y EUR/£ (se toman 1:1).
 - **Si el destino es una tarjeta**, el botón te lleva a **«Registrar pago»** de esa tarjeta (con la cuenta de origen ya elegida): pagar la tarjeta no es un gasto nuevo y baja el saldo de la cuenta con la que pagas si lo lleva.
 - **Antes o después del SMS (Android)**: la app reconoce las transferencias entre tus cuentas por pares de SMS (la salida y la entrada). Si registras la transferencia a mano y el SMS del banco **ya llegó** (mismo monto, hasta 36 horas), se une a él en vez de duplicarse (puedes elegir «No unir»). Si el SMS llega **después**, el Centro de revisión te ofrece **«Unirlas»**: se queda la tuya y se descarta el SMS repetido.
-- Si falta uno de los dos SMS, el Centro de revisión te pregunta **«¿A qué cuenta fue?»** (o de cuál vino) con tus cuentas como opciones, o **«A otra persona» / «Ingreso externo»** si no es tuya. Solo pregunta si tienes al menos dos cuentas que no sean tarjeta. Si el SMS no trae la cuenta, elige la cuenta a la que llegó (o de la que salió) el dinero, no la del banco que mandó el SMS. ¿Te equivocaste? El aviso de «Listo» trae **«Deshacer»**, y en el detalle del movimiento (Movimientos) está **«Ya no es transferencia»**: vuelve a ser gasto o ingreso y la pregunta vuelve a salir.
+- Si falta uno de los dos SMS, el Centro de revisión te pregunta **«¿A qué cuenta fue?»** (o de cuál vino) con tus cuentas como opciones, **«Pago de {tu tarjeta}»** en las salidas (la vuelve el pago del estado que toca) o **«A otra persona» / «Ingreso externo»** si no es tuya: desde ahí cuenta como gasto (o ingreso). **Mientras no respondas, esa transferencia no cuenta como gasto ni como ingreso** («por aclarar»). Solo pregunta si tienes al menos dos cuentas que no sean tarjeta (el botón «Aclarar» del Inicio y de Estadísticas abre las preguntas aunque no las tengas). Si el SMS no trae la cuenta, elige la cuenta a la que llegó (o de la que salió) el dinero, no la del banco que mandó el SMS. ¿Te equivocaste? El aviso de «Listo» trae **«Deshacer»**, y en el detalle del movimiento (Movimientos) está **«Ya no es transferencia»**: vuelve a quedar por aclarar y la pregunta vuelve a salir.
 - Si borras una transferencia hecha a mano, las cuentas de saldo manual recuperan lo que se les había movido.
 
 ### Visacuotas (compras en cuotas)
@@ -347,7 +349,7 @@ Análisis completo con filtros: **Per. Actual · Per. Anterior · Este Año · T
 - **Gráfica de pastel por categoría** — toca una porción (o la leyenda) para ver su detalle. El centro muestra el total. Si no hay movimientos en esa moneda y período, la tarjeta te lo dice.
 - **Vista AHORRO** — muestra ingresos, gastos y «Ahorro = Ingresos − Gastos», las tres categorías que más pesan y frases simples que explican por qué tu ahorro sale positivo o negativo. Aquí está la **tasa de ahorro**: (ingresos − gastos) / ingresos; meta recomendada: ≥ 20 %. Sin ingresos en el período no se puede calcular y se muestra «—».
 - **Quetzales o dólares** — si el período tiene movimientos en dólares aparece un selector **Q / $**: los cuadros, la gráfica, el ahorro y el aviso de transferencias se calculan solo con esa moneda, sin convertir. Las tarjetas de más abajo siguen en quetzales.
-- **Transferencias sin clasificar y «Sin transferencias»** — un movimiento con categoría Transferencia que cuenta como gasto o ingreso (porque no se aclaró a qué cuenta fue) puede ser dinero entre tus cuentas. Estadísticas te avisa con el monto, en cualquier período (también en el anterior). Con los SMS activos y al menos dos cuentas que no sean tarjeta, el botón **«Aclarar en el Centro de revisión»** abre el Centro sin filtro para elegir a qué cuenta fue; las que registraste a mano se corrigen cambiando su categoría en Movimientos o con «Transferir» en Cuentas. El interruptor **«Sin transferencias»** los quita de los totales y gráficas de esta pantalla mientras tanto; no borra nada.
+- **Transferencias por aclarar** — una transferencia que el banco avisó por SMS sin decir a dónde fue **no cuenta en los totales ni en las gráficas** (igual que en el Inicio) hasta que la aclares. Estadísticas te avisa con el monto, en cualquier período (también en el anterior): «… en transferencias por aclarar: no se cuentan como gasto ni ingreso hasta que digas a dónde fueron.». El botón **«Aclarar en el Centro de revisión»** abre el Centro sin filtro (con SMS activos y al menos dos cuentas que no sean tarjeta) o directamente las preguntas: **«A otra persona»** la suma como gasto; tu cuenta la deja como transferencia. Las que **anotaste a mano** con categoría Transferencia sí cuentan.
 - **Flujo de caja proyectado** — a tu ritmo diario actual, cuánto gastarás al final del período y si te sobrará o faltará.
 - **Comparativa de 6 meses** — barras de gastos e ingresos mes a mes, con la diferencia vs. el período anterior.
 - **Ahorro acumulado** y **proyección a 6 y 12 meses** según tu ritmo de ahorro (se basa en tus movimientos registrados, no en el saldo de tus cuentas). El ahorro acumulado puede ser negativo.
@@ -520,7 +522,7 @@ Un **widget en la pantalla de inicio de tu teléfono** para ver cómo vas sin ab
 Tutoriales interactivos con "spotlight" sobre la pantalla real. Están en la guía del Inicio (**«Centro de ayuda»**, con **«Ver todos»**), en el botón **?** del encabezado de cada módulo y en **Ajustes → Academia**:
 
 1. **Tour Inicial** (7 pasos) — se lanza solo la primera vez, si lo aceptas al terminar la configuración.
-2. **Inicio en detalle** («Inicio») — cada tarjeta del Inicio, incluido el score con su ícono de información y el semáforo de capacidad de pago.
+2. **Inicio en detalle** («Inicio») — cada tarjeta del Inicio, incluido el score con su ícono de información, la fila «Por aclarar» y el semáforo de capacidad de pago.
 3. **Cómo se mide tu período** (en la guía como «Tu período») — tu día de pago, fin de semana y feriados, el sueldo que llega antes y la edición a mano; también cuenta el ciclo semanal (día elegido) y el irregular (mes calendario).
 4. **Tu sueldo** — cómo enseñarle a la app tu pago: la cuenta donde te pagan, la fuente de ingreso, un SMS de ejemplo y qué pasa cuando llega el pago.
 5. **Movimientos** — buscar, filtrar, editar y clasificar.
@@ -583,11 +585,11 @@ Los datos viven solo en el almacenamiento del teléfono. Si desinstalas la app o
 
 **¿Por qué una transferencia del período anterior no me aparece para aclararla?**
 Las preguntas «¿A qué cuenta fue?» no caducan, pero solo salen si se cumple todo esto. Revisa estas cinco causas:
-1. **La registraste a mano.** Solo se preguntan las transferencias que vienen de un SMS. Si la anotaste tú, cambia su categoría en Movimientos o regístrala con «Transferir» en Cuentas.
-2. **Ya la descartaste.** Si respondiste «A otra persona» o «Ingreso externo», la pregunta no vuelve. Si en realidad fue dinero entre tus cuentas, cambia su categoría en Movimientos.
+1. **La registraste a mano.** Solo se preguntan las transferencias que vienen de un SMS; las que anotas tú cuentan como gasto o ingreso. Si fue dinero entre tus cuentas, cambia su categoría en Movimientos o regístrala con «Transferir» en Cuentas.
+2. **Ya la descartaste.** Si respondiste «A otra persona» o «Ingreso externo», la pregunta no vuelve y cuenta como gasto (o ingreso). Si en realidad fue dinero entre tus cuentas, ábrela en Movimientos, toca «Volver a «por aclarar»» y luego «Fue entre mis cuentas».
 3. **Tienes menos de dos cuentas que no sean tarjeta.** Sin dos cuentas no hay a dónde mover el dinero. Crea la segunda en Cuentas.
 4. **Abriste el Centro desde una sincronización.** Ahí solo ves lo que trajo esa sincronización. Toca «Revisar también lo de antes», o usa Ajustes → «Revisar pendientes», o el botón «Aclarar en el Centro de revisión» del aviso de Estadísticas.
-5. **Los SMS están apagados.** El Centro de revisión solo existe con los SMS activados (Ajustes). Sin ellos, cambia la categoría del movimiento a mano.
+5. **Los SMS están apagados.** El Centro de revisión solo existe con los SMS activados (Ajustes). Sin ellos, usa «Aclarar» en el Inicio o en Estadísticas, o abre el movimiento en Movimientos.
 
 **El contador de días hasta el pago está mal.**
 Revisa en Ajustes → Ingresos y período tu ciclo y día(s) de pago. Para quincenal deben ser dos días distintos (por ejemplo 15 y 30); para semanal, el día de la semana en que te pagan. Con ingresos irregulares el contador no aparece.

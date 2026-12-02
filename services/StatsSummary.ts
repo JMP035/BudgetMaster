@@ -1,13 +1,14 @@
 // Resumen de Estadísticas (módulo PURO): ingresos, gastos y ahorro por moneda, con las transferencias
-// «sin clasificar» (categoría Transferencia que cuenta como gasto o ingreso) separadas para avisarlas.
+// «por aclarar» (SMS de transferencia sin destino) separadas para avisarlas.
 // Sin react-native ni AsyncStorage: de ./storage solo `import type`.
 //
 // Reglas:
 //  - Q incluye los movimientos sin moneda; USD va aparte; no se convierte nada.
-//  - Los movimientos neutros (type 'transfer' o con transferPairId) nunca suman.
-//  - `unclassified` se calcula SIEMPRE, aunque se excluyan de los totales, para que el aviso no desaparezca
-//    al activar el interruptor «Sin transferencias».
+//  - Los movimientos neutros (type 'transfer', transferPairId o cardPayment) nunca suman.
+//  - Las transferencias por aclarar (SpendingRules.isPendingTransfer) NUNCA suman (D-1): `unclassified` es su
+//    resumen en esa moneda, para el aviso «por aclarar».
 import type { Currency, Transaction } from './storage';
+import { isNeutralTx, isPendingTransfer } from './SpendingRules';
 import { storedToLocalDate } from './FixedCycle';
 import { formatMoney } from './format';
 
@@ -52,19 +53,11 @@ export function txCurrency(t: Transaction): Currency {
   return t.currency ?? 'Q';
 }
 
-/** Traslado entre cuentas propias o pago de tarjeta: no es gasto ni ingreso. */
-export function isNeutralTx(t: Transaction): boolean {
-  return t.type === 'transfer' || !!t.transferPairId || !!t.cardPayment;
-}
+/** Reexportados desde SpendingRules (única fuente de verdad). */
+export { isNeutralTx };
 
-/**
- * Transferencia que hoy cuenta como gasto o ingreso porque nadie dijo a qué cuenta fue: un gasto con categoría
- * «Transferencia» o un ingreso con categoría «transfer_in». Los pagos de tarjeta y los pares no entran.
- */
-export function isUnclassifiedTransfer(t: Transaction): boolean {
-  if (isNeutralTx(t)) return false;
-  return (t.type === 'expense' && t.category === 'transfer') || (t.type === 'income' && t.category === 'transfer_in');
-}
+/** Transferencia por aclarar (nombre antiguo, se conserva por compatibilidad). Ver SpendingRules.isPendingTransfer. */
+export const isUnclassifiedTransfer = isPendingTransfer;
 
 function inCurrency(t: Transaction, c: StatsCurrency): boolean {
   return txCurrency(t) === c;
@@ -77,9 +70,10 @@ export function hasCurrencyActivity(txs: Transaction[], c: StatsCurrency): boole
 
 export interface CategoryTotal { id: string; value: number; pct: number; count: number; }
 
+/** Transferencias por aclarar de esa moneda (no suman en los totales). */
 export interface UnclassifiedTransfers {
   count: number; expense: number; income: number; total: number;
-  txIds: string[]; smsIds: string[]; manualIds: string[];
+  txIds: string[]; smsIds: string[];
 }
 
 export interface StatsSummary {
@@ -90,8 +84,6 @@ export interface StatsSummary {
   expenseByCategory: CategoryTotal[];
   incomeByCategory: CategoryTotal[];
   unclassified: UnclassifiedTransfers;
-  /** Se pidió excluir las transferencias sin clasificar y había alguna que excluir. */
-  excluded: boolean;
 }
 
 function round2(n: number): number {
@@ -108,24 +100,23 @@ function byCategory(map: Map<string, { value: number; count: number }>, total: n
 
 export function summarizeStats(
   txs: Transaction[],
-  o: { currency: StatsCurrency; excludeUnclassified: boolean },
+  o: { currency: StatsCurrency },
 ): StatsSummary {
   let income = 0;
   let expense = 0;
   const expCat = new Map<string, { value: number; count: number }>();
   const incCat = new Map<string, { value: number; count: number }>();
-  const un: UnclassifiedTransfers = { count: 0, expense: 0, income: 0, total: 0, txIds: [], smsIds: [], manualIds: [] };
+  const un: UnclassifiedTransfers = { count: 0, expense: 0, income: 0, total: 0, txIds: [], smsIds: [] };
 
   for (const t of txs) {
     if (t.type !== 'expense' && t.type !== 'income') continue;
     if (isNeutralTx(t) || !inCurrency(t, o.currency)) continue;
-    const unclassified = isUnclassifiedTransfer(t);
-    if (unclassified) {
+    if (isPendingTransfer(t)) {
       un.count++;
       if (t.type === 'expense') un.expense += t.amount; else un.income += t.amount;
       un.txIds.push(t.id);
-      if (t.source === 'sms') un.smsIds.push(t.id); else un.manualIds.push(t.id);
-      if (o.excludeUnclassified) continue;
+      un.smsIds.push(t.id);
+      continue;
     }
     const map = t.type === 'expense' ? expCat : incCat;
     const cur = map.get(t.category) ?? { value: 0, count: 0 };
@@ -148,7 +139,6 @@ export function summarizeStats(
     expenseByCategory: byCategory(expCat, expense),
     incomeByCategory: byCategory(incCat, income),
     unclassified: un,
-    excluded: o.excludeUnclassified && un.count > 0,
   };
 }
 
@@ -178,7 +168,6 @@ export function topCategories(list: CategoryTotal[], n = 3): CategoryTotal[] {
 
 /** Frases simples (en «tú») que explican por qué el ahorro sale como sale. */
 export function explainSavings(s: StatsSummary, labelOf: (id: string) => string): string[] {
-  const money = (n: number) => formatMoney(n, s.currency, { decimals: 0 });
   const moneyAbs = (n: number) => formatMoney(n, s.currency, { decimals: 0, sign: 'never' });
   const moneda = s.currency === 'USD' ? 'dólares' : 'quetzales';
   const out: string[] = [];
@@ -199,17 +188,8 @@ export function explainSavings(s: StatsSummary, labelOf: (id: string) => string)
   }
 
   const u = s.unclassified;
-  if (u.count > 0 && !s.excluded) {
-    const sinEllas = money((s.income - u.income) - (s.expense - u.expense));
-    if (u.expense > 0) {
-      out.push(`${moneyAbs(u.expense)} de tus gastos son transferencias sin clasificar. Si fue dinero entre tus cuentas, al aclararlo tu ahorro quedaría en ${sinEllas}.`);
-    }
-    if (u.income > 0) {
-      out.push(`${moneyAbs(u.income)} de tus ingresos son transferencias sin clasificar. Si fue dinero entre tus cuentas, al aclararlo tu ahorro quedaría en ${sinEllas}.`);
-    }
-  }
-  if (s.excluded) {
-    out.push(`No se cuentan ${moneyAbs(u.total)} en transferencias sin clasificar (interruptor «Sin transferencias»).`);
+  if (u.count > 0) {
+    out.push(`Hay ${moneyAbs(u.total)} en transferencias por aclarar que no se cuentan aquí. Si alguna fue a otra persona, al aclararla se suma como gasto.`);
   }
   return out;
 }

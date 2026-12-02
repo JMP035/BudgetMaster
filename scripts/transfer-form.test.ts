@@ -10,6 +10,7 @@ import {
 } from '../services/TransferForm';
 import { deriveBalance, planManualEffectsRevert, withDerivedBalances } from '../services/Balances';
 import { StorageService } from '../services/storage';
+import { findUnpairedTransfers, transferQuestionKey } from '../services/TransferQuestions';
 import type { Account, Transaction } from '../services/storage';
 
 let failures = 0;
@@ -283,6 +284,23 @@ async function storageScenarios(): Promise<void> {
 
   const none = await StorageService.joinTransferWithSms({ outId: 'nope', fromId: 'ban', toId: 'au' });
   check('unir con un SMS que no existe no cambia nada', none.transactions.length === 1 && none.transactions[0].type === 'transfer');
+
+  // D-1: «A otra persona» marca transferExternal (cuenta como gasto) y no se vuelve a preguntar; «Volver a por aclarar» lo quita.
+  resetMemoryStorage();
+  const oldOut = tx('ext', 'expense', 250, d(2026, 11, 1), { category: 'transfer', accountId: 'ban', bank: 'BANRURAL' });
+  await StorageService.saveAccounts([ban, bac]);
+  await StorageService.saveTransactions([oldOut]);
+  const askNow = d(2026, 11, 5);
+  check('salida vieja sin par: se pregunta', findUnpairedTransfers([oldOut], [ban, bac], new Set(), askNow).length === 1);
+  const afterDismiss = await StorageService.dismissTransferQuestion('ext');
+  const marked = afterDismiss.find(t => t.id === 'ext')!;
+  check('«A otra persona» marca transferExternal', marked.transferExternal === true && marked.type === 'expense');
+  check('marcada: ya no se pregunta aunque no esté en ignorados', findUnpairedTransfers([marked], [ban, bac], new Set(), askNow).length === 0);
+  check('marcada: la clave «tq|id» queda en ignorados', (await StorageService.getDupIgnored()).includes(transferQuestionKey('ext')));
+  const back = await StorageService.setTransferExternal('ext', false);
+  check('«Volver a por aclarar» quita el campo', !back.find(t => t.id === 'ext')!.transferExternal);
+  check('«Volver a por aclarar» quita la clave de ignorados', !(await StorageService.getDupIgnored()).includes(transferQuestionKey('ext')));
+  check('y se vuelve a preguntar', findUnpairedTransfers(back, [ban, bac], new Set(await StorageService.getDupIgnored()), askNow).length === 1);
 }
 
 storageScenarios()

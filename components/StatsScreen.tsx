@@ -2,17 +2,19 @@ import { Ionicons } from "@expo/vector-icons";
 import React, { useMemo, useRef, useState } from "react";
 import {
     Animated, Easing, ScrollView,
-    StyleSheet, Switch, Text, TouchableOpacity, useWindowDimensions, View
+    StyleSheet, Text, TouchableOpacity, useWindowDimensions, View
 } from "react-native";
 import Svg, { Circle, G, Path } from "react-native-svg";
 import { Account, CreditInstallment, FixedExpense, IncomeSource, Transaction, UserSettings, getCurrentFinancialPeriod, getDaysLeftInPeriod, hasPayDate } from "../services/storage";
 import { isSmsFeatureOn } from "../services/features";
-import { findUnpairedTransfers, movableAccounts } from "../services/TransferQuestions";
+import { movableAccounts, pendingTransferItems } from "../services/TransferQuestions";
+import { isPendingTransfer } from "../services/SpendingRules";
+import TransferQuestionsModal from "./TransferQuestionsModal";
 import { monthlyDebtLoad } from "../services/DebtLoad";
 import { periodBudgetLimit } from "../services/PeriodBudget";
 import { categoryLabelOf, getCat } from "../categories";
 import {
-    explainSavings, hasCurrencyActivity, isUnclassifiedTransfer, savingsComment, savingsLevel, statsRange, summarizeStats,
+    explainSavings, hasCurrencyActivity, savingsComment, savingsLevel, statsRange, summarizeStats,
     topCategories, txsInRange,
 } from "../services/StatsSummary";
 import type { StatsCurrency, StatsPeriod, StatsSummary, StatsView } from "../services/StatsSummary";
@@ -356,8 +358,8 @@ export default function StatsScreen({
     const [legendExpanded, setLegendExpanded] = useState(false);
     const [view, setView] = useState<StatsView>("expense");
     const [currency, setCurrency] = useState<StatsCurrency>("Q");
-    const [excludeTransfers, setExcludeTransfers] = useState(false);
     const [showReview, setShowReview] = useState(false);
+    const [showTransferQ, setShowTransferQ] = useState(false);
     const smsOn = isSmsFeatureOn(settings);
     useTutorialAction("stats:setView", arg => { setView(arg === "income" || arg === "savings" ? arg : "expense"); setSelectedSlice(null); setLegendExpanded(false); });
 
@@ -395,24 +397,20 @@ export default function StatsScreen({
 
     // Moneda: el selector solo existe si el período tiene movimientos en dólares; si no, se vuelve a Q.
     const hasUSD = hasCurrencyActivity(inRange, "USD")
-        || summarizeStats(inRange, { currency: "USD", excludeUnclassified: false }).unclassified.count > 0;
+        || summarizeStats(inRange, { currency: "USD" }).unclassified.count > 0;
     const cur: StatsCurrency = hasUSD ? currency : "Q";
-    const summary = summarizeStats(inRange, { currency: cur, excludeUnclassified: excludeTransfers });
-    const summaryQ = summarizeStats(inRange, { currency: "Q", excludeUnclassified: excludeTransfers });
-
-    // Transferencias de SMS sin clasificar que el Centro de revisión sí puede preguntar (sin mirar las ya descartadas:
-    // esta cuenta solo decide si se muestra el botón).
-    const askable = useMemo(
-        () => new Set(findUnpairedTransfers(transactions, accounts, new Set(), new Date()).map(u => u.txId)),
-        [transactions, accounts],
-    );
-    const reviewable = summary.unclassified.smsIds.filter(id => askable.has(id));
+    // D-1: las transferencias por aclarar NUNCA suman (igual que en Inicio); `unclassified` es su resumen para el aviso.
+    const summary = summarizeStats(inRange, { currency: cur });
+    const summaryQ = summarizeStats(inRange, { currency: "Q" });
     const movable = movableAccounts(accounts).length;
-    const manualN = summary.unclassified.manualIds.length;
-    const smsN = summary.unclassified.smsIds.length;
+    // «Aclarar»: el Centro de revisión si se puede (SMS y 2 cuentas); si no, directo a las preguntas.
+    const openPendingTransfers = () => {
+        if (smsOn && movable >= 2) setShowReview(true);
+        else setShowTransferQ(true);
+    };
 
-    // Las tarjetas de más abajo siguen en quetzales; «Sin transferencias» también las afecta.
-    const base = excludeTransfers ? transactions.filter(t => !isUnclassifiedTransfer(t)) : transactions;
+    // Las tarjetas de más abajo siguen en quetzales y tampoco suman las transferencias por aclarar.
+    const base = transactions.filter(t => !isPendingTransfer(t));
     const filtered = txsInRange(base, range);
 
     const expensesQ = filtered.filter(t => t.type === "expense" && (t.currency === "Q" || !t.currency));
@@ -645,52 +643,24 @@ export default function StatsScreen({
                 <Text style={s.quickHint}>Toca un cuadro para cambiar la gráfica.</Text>
             </View>
 
-            {/* AVISO DE TRANSFERENCIAS SIN CLASIFICAR */}
-            {(summary.unclassified.count > 0 || excludeTransfers) && (
+            {/* AVISO DE TRANSFERENCIAS POR ACLARAR (D-1: no suman en ninguna pantalla) */}
+            {summary.unclassified.count > 0 && (
                 <View ref={transfersRef} collapsable={false} style={s.cardWrap}>
                     <GlassCard radius={16} blur={false} contentStyle={s.cardContent}>
-                        {summary.unclassified.count > 0 && (
-                            <InlineNotice
-                                variant="warning"
-                                text={`${formatMoney(summary.unclassified.total, cur)} en transferencias sin clasificar: puede que sea dinero entre tus cuentas.${excludeTransfers ? " No se cuentan en esta pantalla." : " Por ahora se cuentan como gasto o ingreso."}`}
-                            />
-                        )}
-                        {manualN > 0 && (
-                            <Text style={s.transferNote}>
-                                {manualN === 1 ? "1 la registraste" : `${manualN} las registraste`} a mano: si fue dinero entre tus cuentas, cambia su categoría en Movimientos o regístralo con «Transferir» en Cuentas.
-                            </Text>
-                        )}
-                        {smsN > 0 && !smsOn && (
+                        <InlineNotice
+                            variant="warning"
+                            text={`${formatMoney(summary.unclassified.total, cur)} en transferencias por aclarar: no se cuentan como gasto ni ingreso hasta que digas a dónde fueron.`}
+                        />
+                        {!smsOn && (
                             <Text style={s.transferNote}>Activa los SMS en Ajustes para aclararlas en el Centro de revisión.</Text>
                         )}
-                        {smsN > 0 && smsOn && movable < 2 && (
-                            <Text style={s.transferNote}>Para aclararlas necesitas al menos dos cuentas que no sean tarjeta.</Text>
-                        )}
-                        {smsN > 0 && smsOn && movable >= 2 && reviewable.length === 0 && (
-                            <Text style={s.transferNote}>Ya respondiste estas preguntas antes («A otra persona» o «Ingreso externo»); si fue dinero entre tus cuentas, cambia su categoría en Movimientos.</Text>
-                        )}
-                        {smsOn && reviewable.length > 0 && movable >= 2 && (
-                            <GlassButton
-                                kind="secondary"
-                                icon="shield-checkmark-outline"
-                                label="Aclarar en el Centro de revisión"
-                                onPress={() => setShowReview(true)}
-                                style={s.reviewBtn}
-                            />
-                        )}
-                        <View style={s.switchRow}>
-                            <View style={s.switchText}>
-                                <Text style={s.switchLabel}>Sin transferencias</Text>
-                                <Text style={s.switchHint}>Quita estos movimientos de los totales y gráficas de esta pantalla. No borra nada.</Text>
-                            </View>
-                            <Switch
-                                value={excludeTransfers}
-                                onValueChange={v => { setExcludeTransfers(v); setSelectedSlice(null); }}
-                                trackColor={{ false: C.bgDeep, true: C.accent }}
-                                thumbColor={C.text}
-                                accessibilityLabel="Sin transferencias"
-                            />
-                        </View>
+                        <GlassButton
+                            kind="secondary"
+                            icon="shield-checkmark-outline"
+                            label="Aclarar en el Centro de revisión"
+                            onPress={openPendingTransfers}
+                            style={s.reviewBtn}
+                        />
                     </GlassCard>
                 </View>
             )}
@@ -880,6 +850,16 @@ export default function StatsScreen({
                     onChanged={() => { onDataChanged?.(); }}
                 />
             )}
+            <TransferQuestionsModal
+                visible={showTransferQ}
+                items={pendingTransferItems(transactions)}
+                transactions={transactions}
+                accounts={accounts}
+                exchangeRate={settings.exchangeRate}
+                creditInstallments={creditInstallments}
+                onClose={() => setShowTransferQ(false)}
+                onChanged={() => { onDataChanged?.(); }}
+            />
         </ScrollView>
     );
 }
@@ -899,10 +879,6 @@ const s = StyleSheet.create({
     emptyChart: { color: C.textSub, fontSize: 13, lineHeight: 19 },
     transferNote: { color: C.textSub, fontSize: 12, lineHeight: 17, marginTop: 10 },
     reviewBtn: { marginTop: 12 },
-    switchRow: { flexDirection: "row", alignItems: "center", gap: 12, marginTop: 12 },
-    switchText: { flex: 1 },
-    switchLabel: { color: C.textPrimary, fontSize: 14, fontWeight: "700" },
-    switchHint: { color: C.textSub, fontSize: 12, marginTop: 2, lineHeight: 17 },
     sumRow: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", gap: 12, marginBottom: 8 },
     sumLbl: { color: C.textSub, fontSize: 13, fontWeight: "700" },
     sumLblStrong: { color: C.textPrimary, fontSize: 13, fontWeight: "800", flex: 1 },

@@ -171,7 +171,8 @@ const NOW = d(2026, 11, 12);
   check('ninguna de las dos mitades es gasto', isTransferLike(outAfter) && isTransferLike(payAfter));
   const bdBefore = buildPeriodBreakdown(base, { start: d(2026, 11, 1), end: d(2026, 11, 30, 23) });
   const bdAfter = buildPeriodBreakdown(r.txs, { start: d(2026, 11, 1), end: d(2026, 11, 30, 23) });
-  check('antes de emparejar la salida SÍ contaba como gasto; después ya no', bdBefore.get('transfer')?.qTotal === 5000 && !bdAfter.has('transfer'));
+  // D-1: la salida de SMS sin destino ya era «por aclarar» (no sumaba) antes de emparejarla; después es neutra.
+  check('ni antes (por aclarar) ni después (par) la salida cuenta como gasto', !bdBefore.has('transfer') && !bdAfter.has('transfer'));
   const st = statementFor(c1, r.txs, [], d(2026, 11, 21));
   check('el estado cuenta el pago UNA sola vez', st.paid.Q === 5000 && st.remaining.Q === 4276.01 && st.status === 'partial');
   check('idempotente: no se vuelve a emparejar', matchCardPaymentSms(payAfter, cards, r.txs, [], d(2026, 11, 21)) === null);

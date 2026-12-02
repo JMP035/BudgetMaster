@@ -23,6 +23,7 @@ import { expectedOccurrences } from './IncomeSources';
 import type { PayRules } from './PayCalendar';
 import { fmtDM, fmtQ } from './NotificationTexts';
 import type { PeriodRange } from './NotificationTexts';
+import { countsAsExpense } from './SpendingRules';
 
 const EPS = 0.005;
 const MAX_RATIO = 9.99;
@@ -117,7 +118,7 @@ function declaredRemaining(ctx: CapacityContext): number {
   const cards = new Set(ctx.accounts.filter(a => a.type === 'credit').map(a => a.id));
   let spent = 0;
   for (const t of ctx.txs) {
-    if (t.type !== 'expense' || t.transferPairId) continue;
+    if (!countsAsExpense(t)) continue;
     if (t.accountId && cards.has(t.accountId)) continue;
     const local = storedToLocalDate(t.date);
     if (!local) continue;

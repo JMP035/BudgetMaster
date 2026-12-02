@@ -46,6 +46,7 @@
     "test:audit-g1": "sucrase-node scripts/audit-g1.test.ts",
     "test:audit-g2": "sucrase-node scripts/audit-g2.test.ts",
     "test:stats-summary": "sucrase-node scripts/stats-summary.test.ts",
+    "test:spending-rules": "sucrase-node scripts/spending-rules.test.ts",
     "test:tutorial-text": "sucrase-node scripts/tutorial-text.test.ts",
     "test:tutorial-content": "sucrase-node scripts/tutorial-content.test.ts"
   },
