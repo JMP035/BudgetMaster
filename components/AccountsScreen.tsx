@@ -24,8 +24,8 @@ import {
 } from "../services/TransferForm";
 import type { SmsJoinPlan } from "../services/TransferForm";
 import { nextInstallmentCut } from "../services/InstallmentSchedule";
-import { defaultPayableCutKey, payableStatements, statementFor } from "../services/CardStatement";
-import type { StatementStatus } from "../services/CardStatement";
+import { cardDebtSummary, defaultPayableCutKey, payableStatements, statementFor } from "../services/CardStatement";
+import type { MoneyPair, StatementStatus } from "../services/CardStatement";
 import { formatShortDay } from "../services/BudgetBreakdown";
 import { isSmsFeatureOn } from "../services/features";
 import { formatMoney, formatNumber } from "../services/format";
@@ -902,6 +902,7 @@ export default function AccountsScreen({
   const tabsRef = useTutorialRef('accounts_tabs');
   const instListRef = useTutorialRef('accounts_inst_list');
   const stmtRef = useTutorialRef('accounts_card_statement');
+  const debtRef = useTutorialRef('accounts_card_debt');
   const cycleRef = useTutorialRef('accounts_card_cycle');
   const stmtActionsRef = useTutorialRef('accounts_card_actions');
   const balanceRef = useTutorialRef('accounts_balance');
@@ -937,6 +938,11 @@ export default function AccountsScreen({
   const activeInstallments = creditInstallments.filter(i => i.isActive);
   // El tutorial señala el estado de la primera tarjeta (los refs son únicos)
   const firstCreditId = activeAccounts.find(a => a.type === 'credit')?.id;
+  // D-3: deuda total de las tarjetas activas (estados por pagar + ciclo abierto + cuotas por venir). No resta del NETO.
+  const cardsDebt = activeAccounts.filter(a => a.type === 'credit').reduce<MoneyPair>((acc, card) => {
+    const dbt = cardDebtSummary(card, transactions, creditInstallments, new Date());
+    return { Q: Math.round((acc.Q + dbt.total.Q) * 100) / 100, USD: Math.round((acc.USD + dbt.total.USD) * 100) / 100 };
+  }, { Q: 0, USD: 0 });
   // ...y el saldo de la primera cuenta que no es tarjeta y el botón «Ajustar al saldo real» de la primera automática
   const firstBalanceId = activeAccounts.find(a => a.type !== 'credit')?.id;
   const firstAutoId = activeAccounts.find(a => a.type !== 'credit' && balanceModeOf(a) === 'auto')?.id;
@@ -1156,6 +1162,14 @@ export default function AccountsScreen({
             </View>
             <View style={s.summaryDivider} />
             <View style={s.summaryItem}>
+              <Text style={s.summaryLbl} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.7} maxFontSizeMultiplier={1.2}>DEUDA TARJETAS</Text>
+              <Money amount={cardsDebt.Q} size="sm" tone="warning" decimals={0} align="center" containerStyle={s.summaryMoney} />
+              {cardsDebt.USD > 0 && (
+                <Text style={s.summarySub}>{formatMoney(cardsDebt.USD, 'USD')}</Text>
+              )}
+            </View>
+            <View style={s.summaryDivider} />
+            <View style={s.summaryItem}>
               <Text style={s.summaryLbl} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.7} maxFontSizeMultiplier={1.2}>NETO Q</Text>
               <Money amount={totalQ} size="sm" tone="auto" decimals={0} align="center" containerStyle={s.summaryMoney} />
             </View>
@@ -1247,6 +1261,16 @@ export default function AccountsScreen({
                 const nowCard = new Date();
                 const cycle = isCredit ? cycleSpentForCard(transactions, acc, nowCard) : null;
                 const stmt = isCredit ? statementFor(acc, transactions, creditInstallments, nowCard) : null;
+                const debt = isCredit ? cardDebtSummary(acc, transactions, creditInstallments, nowCard) : null;
+                const hasDebt = !!debt && (debt.total.Q > 0 || debt.total.USD > 0);
+                const pairText = (p: MoneyPair) => [p.Q > 0 ? formatMoney(p.Q, 'Q') : null, p.USD > 0 ? formatMoney(p.USD, 'USD') : null].filter(Boolean).join(' · ');
+                const debtBreakdown = debt
+                  ? [
+                      debt.statements.Q > 0 || debt.statements.USD > 0 ? `Estados por pagar ${pairText(debt.statements)}` : null,
+                      debt.open.Q > 0 || debt.open.USD > 0 ? `Ciclo abierto ${pairText(debt.open)}` : null,
+                      debt.futureInstallments.Q > 0 || debt.futureInstallments.USD > 0 ? `Cuotas por venir ${pairText(debt.futureInstallments)}` : null,
+                    ].filter(Boolean).join(' · ')
+                  : '';
                 const isFirstCard = acc.id === firstCreditId;
 
                 return (
@@ -1310,12 +1334,21 @@ export default function AccountsScreen({
                         )}
                       </View>
                       <View style={{ alignItems: 'flex-end', width: balColW }}>
-                        <View ref={acc.id === firstBalanceId ? balanceRef : undefined} collapsable={false} style={{ alignSelf: 'stretch', alignItems: 'flex-end' }}>
+                        <View ref={acc.id === firstBalanceId ? balanceRef : isFirstCard ? debtRef : undefined} collapsable={false} style={{ alignSelf: 'stretch', alignItems: 'flex-end' }}>
                         {isCredit ? (
-                          monthlyTotal > 0 ? (
-                            <Money amount={monthlyTotal} currency={acc.currency} size="sm" tone="warning" align="right" containerStyle={s.accMoney} />
+                          hasDebt && debt ? (
+                            <>
+                              <Text style={s.debtLbl}>Deuda total</Text>
+                              {debt.total.Q > 0 && (
+                                <Money amount={debt.total.Q} currency="Q" size="sm" tone="warning" align="right" containerStyle={s.accMoney} />
+                              )}
+                              {debt.total.USD > 0 && (
+                                <Money amount={debt.total.USD} currency="USD" size="sm" tone="warning" align="right" containerStyle={s.accMoney} />
+                              )}
+                              {debt.isEstimated && <Text style={s.debtLbl}>estimada</Text>}
+                            </>
                           ) : (
-                            <Text style={s.noInst}>Sin cuotas activas</Text>
+                            <Text style={s.noInst}>Sin deuda</Text>
                           )
                         ) : balanceModeOf(acc) === 'none' ? (
                           <Text style={s.noInst}>Sin saldo</Text>
@@ -1394,6 +1427,9 @@ export default function AccountsScreen({
                                 .map(c => formatMoney(Math.max(0, c.amount), c.currency)).join(' · ')}
                             </Text>
                           </View>
+                          {!!debtBreakdown && (
+                            <Text style={s.accExtra}>{debtBreakdown}</Text>
+                          )}
                           <View ref={isFirstCard ? stmtActionsRef : undefined} collapsable={false} style={s.stmtActions}>
                             <GlassButton
                               kind="secondary" icon="create-outline" label="Ingresar monto real"
@@ -1628,6 +1664,7 @@ const s = StyleSheet.create({
   accExtra: { color: C.textSub, fontSize: 10, marginTop: 3 },
   stmtEstimateNote: { color: C.warning, flexShrink: 1 },
   noInst: { color: C.textSub, fontSize: 12, marginBottom: 4 },
+  debtLbl: { color: C.textSub, fontSize: 10, fontWeight: '700', textAlign: 'right' },
   accMoney: { alignSelf: 'stretch', marginBottom: 4 },
   bankBadge: { paddingHorizontal: 6, paddingVertical: 2, borderRadius: 6 },
   bankBadgeTxt: { fontSize: 9, fontWeight: '800' },

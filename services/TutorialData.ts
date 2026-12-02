@@ -832,9 +832,16 @@ export const TUTORIALS: Tutorial[] = [
             {
                 id: 'acc_3b', elementId: 'accounts_list', screen: 'accounts', action: { id: 'accounts:setTab', arg: 'accounts' }, position: 'top', icon: 'card-outline', padding: 8,
                 title: 'Tus tarjetas de crédito',
-                lead: 'En las tarjetas de crédito ves el día de corte, el de pago y la cuota mensual de sus visacuotas.',
+                lead: 'En las tarjetas de crédito ves el día de corte, el de pago y la cuota mensual de sus visacuotas (en pequeño, debajo del nombre).',
                 description: 'En su detalle:\n• «Estado al corte»: lo que debes pagar, en quetzales y dólares por separado, con la fecha límite de pago y si está pendiente, parcial, pagado o vencido.\n• «Ciclo abierto»: lo que llevas gastado desde el último corte.',
                 emptyHint: 'Todavía no tienes cuentas. Crea la primera con el botón +.',
+            },
+            {
+                id: 'acc_debt', elementId: 'accounts_card_debt', screen: 'accounts', action: { id: 'accounts:setTab', arg: 'accounts' }, position: 'top', icon: 'card-outline', padding: 8, requires: 'credit_card',
+                title: 'Deuda total',
+                lead: 'El número grande de cada tarjeta es todo lo que debes en ella.',
+                description: '• Estados por pagar.\n• Ciclo abierto: lo gastado desde el último corte.\n• Cuotas por venir de tus visacuotas.\n\n«estimada» = falta el monto real de algún estado.',
+                emptyHint: 'Todavía no tienes tarjetas. Crea la primera con el botón +.',
             },
             {
                 id: 'acc_3c', elementId: 'accounts_list', screen: 'accounts', action: { id: 'accounts:setTab', arg: 'accounts' }, position: 'top', icon: 'create-outline', padding: 8,

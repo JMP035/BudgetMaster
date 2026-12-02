@@ -5,7 +5,7 @@ process.env.TZ = 'America/Guatemala';
 import {
   applyCardPaymentMatch, applyCardPaymentProposal, buildCardPaymentTxs, cardPaymentProposalKey, cutFromKey, cutKeyOf,
   debtsNotInFixed, liveCardPaymentProposals, matchCardPaymentSms, matchOutflowToCardPayment, planCardPaymentsUndo,
-  defaultPayableCutKey, payableStatements, proposeCardPayment, scheduledDebts, statementFor, sumDebts,
+  cardDebtSummary, defaultPayableCutKey, payableStatements, proposeCardPayment, scheduledDebts, statementFor, sumDebts,
 } from '../services/CardStatement';
 import { isTransferLike, buildPeriodBreakdown } from '../services/BudgetBreakdown';
 import { sumByCurrency } from '../services/CardCycle';
@@ -370,6 +370,44 @@ const NOW = d(2026, 11, 12);
     && payableStatements(c1, userCycle(), [], NOW, 1)[0].cutKey === '2026-11-09');
   const none = payableStatements(c1, [], [], NOW);
   check('payable: sin deuda sale solo el más reciente', none.length === 1 && defaultPayableCutKey(none) === '2026-11-09');
+}
+
+// ─────────────────────────────────────────────────────────────
+// Deuda total de la tarjeta (D-3)
+// ─────────────────────────────────────────────────────────────
+{
+  // Corte 9: estado cerrado del 9 nov con Q1,000; ciclo abierto (desde el 10 nov) con Q200; visacuota 12 × Q100 con 4 cargadas.
+  const cd = card('cd', { cutoffDay: 9, paymentDueDay: 2 });
+  const base = [
+    tx('st1', d(2026, 10, 20), 1000, { accountId: 'cd' }),
+    tx('op1', d(2026, 11, 11), 200, { accountId: 'cd' }),
+  ];
+  const v = inst('v1', { accountId: 'cd', monthlyPayment: 100, totalInstallments: 12, paidInstallments: 4, totalAmount: 1200, trackSince: undefined });
+  const a = cardDebtSummary(cd, base, [v], NOW);
+  check('deuda (a): estados 1000 + abierto 200 + cuotas por venir 800 = 2000', a.statements.Q === 1000 && a.open.Q === 200 && a.futureInstallments.Q === 800 && a.total.Q === 2000, JSON.stringify(a));
+  check('deuda (a): estimada (sin monto real)', a.isEstimated === true);
+  check('deuda (a): cuota mensual 100', a.monthly.Q === 100 && a.monthly.USD === 0);
+
+  const withPay = [...base, tx('p1', d(2026, 11, 11), 300, { type: 'transfer', category: 'transfer', accountId: 'cd', cardPayment: { cardId: 'cd', cutKey: '2026-11-09' } })];
+  const b = cardDebtSummary(cd, withPay, [v], NOW);
+  check('deuda (b): un pago parcial de 300 baja los estados a 700', b.statements.Q === 700 && b.total.Q === 1700, JSON.stringify(b));
+
+  // (c) una cuota ya cargada (movimiento con installmentId) está en el estado y ya no está «por venir».
+  const charged = [...base, tx('ch5', d(2026, 11, 9), 100, { accountId: 'cd', installmentId: 'v1', installmentNo: 5 })];
+  const v5 = { ...v, paidInstallments: 5 };
+  const c = cardDebtSummary(cd, charged, [v5], NOW);
+  check('deuda (c): la cuota cargada no suma dos veces', c.statements.Q === 1100 && c.futureInstallments.Q === 700 && c.total.Q === 2000, JSON.stringify(c));
+
+  const usdTx = [...base, tx('u1', d(2026, 10, 25), 40, { accountId: 'cd', currency: 'USD' })];
+  const vu = inst('vu', { accountId: 'cd', currency: 'USD', monthlyPayment: 10, totalInstallments: 3, paidInstallments: 1, trackSince: undefined });
+  const dd = cardDebtSummary(cd, usdTx, [v, vu], NOW);
+  check('deuda (d): USD por separado', dd.total.Q === 2000 && dd.statements.USD === 40 && dd.futureInstallments.USD === 20 && dd.total.USD === 60 && dd.monthly.USD === 10, JSON.stringify(dd));
+
+  const e = cardDebtSummary(cd, base, [], NOW);
+  check('deuda (e): sin visacuotas, cuota mensual 0', e.monthly.Q === 0 && e.monthly.USD === 0 && e.futureInstallments.Q === 0 && e.total.Q === 1200);
+  const done = inst('vd', { accountId: 'cd', monthlyPayment: 100, totalInstallments: 12, paidInstallments: 12, trackSince: undefined });
+  check('deuda: una visacuota terminada no suma ni cuota mensual', cardDebtSummary(cd, base, [done], NOW).monthly.Q === 0);
+  check('deuda: sin nada, todo en 0', cardDebtSummary(cd, [], [], NOW).total.Q === 0 && !cardDebtSummary(cd, [], [], NOW).isEstimated);
 }
 
 console.log(`\n${checks} comprobaciones, ${failures} fallos`);

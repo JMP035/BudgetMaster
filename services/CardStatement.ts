@@ -204,6 +204,62 @@ export function defaultPayableCutKey(list: CardStatement[]): string {
 }
 
 // ─────────────────────────────────────────────────────────────
+// Deuda total de una tarjeta (D-3: número grande de cada tarjeta en Cuentas)
+// ─────────────────────────────────────────────────────────────
+
+export interface CardDebt {
+  /** Lo que falta pagar de los estados cerrados (los que se pueden pagar, hasta 6 cortes). */
+  statements: MoneyPair;
+  /** Ciclo abierto: lo cargado desde el último corte hasta hoy. */
+  open: MoneyPair;
+  /** Cuotas de visacuotas que todavía no son un cargo (monthlyPayment × cuotas que faltan). */
+  futureInstallments: MoneyPair;
+  /** statements + open + futureInstallments, por moneda. */
+  total: MoneyPair;
+  /** Algún estado con saldo sale de la estimación (falta el monto real). */
+  isEstimated: boolean;
+  /** Cuota mensual de las visacuotas vivas de la tarjeta. */
+  monthly: MoneyPair;
+}
+
+function addTo(p: MoneyPair, cur: Currency, amount: number): void {
+  if (!(amount > 0)) return;
+  if (cur === 'Q') p.Q = round2(p.Q + amount);
+  else if (cur === 'USD') p.USD = round2(p.USD + amount);
+}
+
+/**
+ * Todo lo que se debe en una tarjeta: estados por pagar + ciclo abierto + cuotas por venir. Las cuotas ya cargadas
+ * son movimientos y entran en «open» o en un estado: no se cuentan dos veces. No se resta del patrimonio.
+ */
+export function cardDebtSummary(card: Account, txs: Transaction[], insts: CreditInstallment[], now: Date): CardDebt {
+  const list = payableStatements(card, txs, insts, now, 6);
+  const statements: MoneyPair = { Q: 0, USD: 0 };
+  let isEstimated = false;
+  for (const st of list) {
+    statements.Q = round2(statements.Q + st.remaining.Q);
+    statements.USD = round2(statements.USD + st.remaining.USD);
+    if (st.isEstimated && owes(st)) isEstimated = true;
+  }
+  const open = { ...statementFor(card, txs, insts, now).open };
+  const futureInstallments: MoneyPair = { Q: 0, USD: 0 };
+  const monthly: MoneyPair = { Q: 0, USD: 0 };
+  for (const inst of insts) {
+    if (!inst.isActive || inst.accountId !== card.id) continue;
+    const total = Math.max(0, Math.floor(inst.totalInstallments) || 0);
+    const paid = Math.max(0, Math.floor(inst.paidInstallments) || 0);
+    const left = Math.max(0, total - paid);
+    addTo(futureInstallments, inst.currency, inst.monthlyPayment * left);
+    if (paid < total) addTo(monthly, inst.currency, inst.monthlyPayment);
+  }
+  const total: MoneyPair = {
+    Q: round2(statements.Q + open.Q + futureInstallments.Q),
+    USD: round2(statements.USD + open.USD + futureInstallments.USD),
+  };
+  return { statements, open, futureInstallments, total, isEstimated, monthly };
+}
+
+// ─────────────────────────────────────────────────────────────
 // Deuda programada (pestaña «Fijos» de Presupuesto)
 // ─────────────────────────────────────────────────────────────
 
