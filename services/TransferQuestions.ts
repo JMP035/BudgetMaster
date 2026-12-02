@@ -117,6 +117,17 @@ export function planAssignTransferDestination(
   return next;
 }
 
+/**
+ * Deshace «¿A qué cuenta fue?»: el movimiento vuelve a su tipo y categoría de antes (`transferPrev`) y pierde
+ * fromAccountId/toAccountId/toAmount. null si no hay `transferPrev` o si es un par (transferPairId) o un pago de
+ * tarjeta (cardPayment): esos se deshacen por su propio camino.
+ */
+export function planUndoTransferDestination(tx: Transaction): Transaction | null {
+  if (!tx.transferPrev || tx.transferPairId || tx.cardPayment) return null;
+  const { transferPrev, fromAccountId: _from, toAccountId: _to, toAmount: _amt, ...rest } = tx;
+  return { ...rest, type: transferPrev.type, category: transferPrev.category };
+}
+
 /** «A otra persona» / «Ingreso externo»: el movimiento no cambia y la pregunta no vuelve; devuelve la clave a ignorar. */
 export function planDismissTransferQuestion(txId: string): string {
   return transferQuestionKey(txId);

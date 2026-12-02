@@ -69,8 +69,8 @@ function DetailModal({ tx, settings, smsOn, transactions, accounts, fixedExpense
     const [description, setDescription] = useState(tx.description);
     const [showSMS, setShowSMS] = useState(false);
     const [saving, setSaving] = useState(false);
-    const [remember, setRemember] = useState(true);
-    const [applyPast, setApplyPast] = useState(true);
+    const [remember, setRemember] = useState(false);
+    const [applyPast, setApplyPast] = useState(false);
     const [accountId, setAccountId] = useState<string | null>(tx.accountId ?? null);
 
     // Fuente de ingreso: solo para ingresos que no son la mitad de una transferencia propia.
@@ -197,6 +197,19 @@ function DetailModal({ tx, settings, smsOn, transactions, accounts, fixedExpense
         setSaving(true);
         try {
             const next = await StorageService.splitDuplicate(tx.id);
+            onReplaceAll(next);
+            onClose();
+        } finally {
+            setSaving(false);
+        }
+    };
+
+    // Transferencia asignada con «¿A qué cuenta fue?» (no es un par ni un pago de tarjeta): se puede deshacer.
+    const isAssignedTransfer = tx.type === 'transfer' && !!tx.transferPrev && !tx.transferPairId && !tx.cardPayment;
+    const handleUndoAssigned = async () => {
+        setSaving(true);
+        try {
+            const next = await StorageService.undoTransferDestination(tx.id);
             onReplaceAll(next);
             onClose();
         } finally {
@@ -374,21 +387,21 @@ function DetailModal({ tx, settings, smsOn, transactions, accounts, fixedExpense
             </View>
 
             {/* ESTADO SMS: transferencia propia, gasto fijo pagado, unión con manual */}
-            {smsOn && (!!tx.transferPairId || !!fixedChipLabel || !!tx.mergedFrom) && (
+            {((smsOn && (!!tx.transferPairId || !!fixedChipLabel || !!tx.mergedFrom)) || isAssignedTransfer) && (
                 <View style={m.statusWrap}>
-                    {!!tx.transferPairId && (
+                    {((smsOn && !!tx.transferPairId) || isAssignedTransfer) && (
                         <View style={m.statusChip}>
                             <Ionicons name="swap-horizontal-outline" size={14} color={C.primaryLight} />
                             <Text style={m.statusChipTxt} numberOfLines={2}>Transferencia entre tus cuentas</Text>
                         </View>
                     )}
-                    {!!fixedChipLabel && (
+                    {smsOn && !!fixedChipLabel && (
                         <View style={m.statusChip}>
                             <Ionicons name="calendar-outline" size={14} color={C.primaryLight} />
                             <Text style={m.statusChipTxt} numberOfLines={2}>{fixedChipLabel}</Text>
                         </View>
                     )}
-                    {!!tx.mergedFrom && (
+                    {smsOn && !!tx.mergedFrom && (
                         <View style={m.statusChip}>
                             <Ionicons name="git-merge-outline" size={14} color={C.primaryLight} />
                             <Text style={m.statusChipTxt} numberOfLines={2}>Unido con un registro manual</Text>
@@ -416,6 +429,17 @@ function DetailModal({ tx, settings, smsOn, transactions, accounts, fixedExpense
                             disabled={saving}
                         />
                     )}
+                </GlassButtonGroup>
+            )}
+            {isAssignedTransfer && (
+                <GlassButtonGroup direction="column" style={m.smsActions}>
+                    <GlassButton
+                        kind="ghost"
+                        icon="unlink-outline"
+                        label="Ya no es transferencia"
+                        onPress={handleUndoAssigned}
+                        disabled={saving}
+                    />
                 </GlassButtonGroup>
             )}
 

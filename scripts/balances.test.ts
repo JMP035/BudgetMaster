@@ -8,7 +8,7 @@ import {
   planBalanceAnchorsUndo, planSmsBalanceAnchors, withBalanceAnchor, withDerivedBalances,
 } from '../services/Balances';
 import {
-  findUnpairedTransfers, movableAccounts, planAssignTransferDestination, transferQuestionKey,
+  findUnpairedTransfers, movableAccounts, planAssignTransferDestination, planUndoTransferDestination, transferQuestionKey,
 } from '../services/TransferQuestions';
 import { applyTransferPair } from '../services/TransferPairs';
 import { applyCardPaymentMatch, buildCardPaymentTxs } from '../services/CardStatement';
@@ -309,6 +309,20 @@ const derived = (accounts: Account[], txs: Transaction[], id: string) => withDer
   check('un movimiento que no es salida/entrada de transferencia no se asigna', planAssignTransferDestination(tx('z', 'expense', 5, NOW, { accountId: 'ban', category: 'food' }), 'bac', two) === null);
   const fx = planAssignTransferDestination(oldOut, 'usd', [...two, acc('usd', { currency: 'USD' })], { toAmount: 65 })!;
   check('salida a una cuenta en USD: toAmount', fx.toAmount === 65 && near(accountEffect(fx, 'usd', { currency: 'USD' }), 65));
+
+  // Deshacer «¿A qué cuenta fue?» (B2 del informe 2-dic): vuelve al movimiento original campo por campo.
+  const sameTx = (x: Transaction, y: Transaction) => JSON.stringify(Object.entries(x).sort()) === JSON.stringify(Object.entries(y).sort());
+  const outBack = planUndoTransferDestination(outFixed);
+  check('deshacer salida asignada: igual al original', !!outBack && sameTx(outBack, oldOut), JSON.stringify(outBack));
+  const inBack = planUndoTransferDestination(inFixed);
+  check('deshacer entrada asignada: igual al original', !!inBack && sameTx(inBack, oldIn), JSON.stringify(inBack));
+  const fxBack = planUndoTransferDestination(fx);
+  check('deshacer salida en USD: sin toAmount', !!fxBack && sameTx(fxBack, oldOut), JSON.stringify(fxBack));
+  check('deshacer: la pregunta vuelve a salir', findUnpairedTransfers([outBack!], two, new Set(), NOW).some(x => x.txId === 'oldOut'));
+  check('deshacer: null sin transferPrev, con par o con pago de tarjeta',
+    planUndoTransferDestination(oldOut) === null
+    && planUndoTransferDestination({ ...outFixed, transferPairId: 'p1' }) === null
+    && planUndoTransferDestination({ ...outFixed, cardPayment: { cardId: 'card', cutKey: 'k' } }) === null);
 }
 
 // ─────────────────────────────────────────────────────────────

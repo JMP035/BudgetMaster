@@ -164,7 +164,7 @@ Con **Ajustes → «Sincronizar al abrir la app»** activado, la sincronización
 
 Las transacciones importadas llevan la etiqueta **SMS** y guardan el mensaje original: puedes verlo tocando la transacción en Movimientos → «Ver SMS original».
 
-**La app aprende de tus correcciones.** En los gastos recuerda el comercio. En los **ingresos por SMS recuerda el origen del depósito** (banco, cuenta y quién lo envía, por ejemplo «SECCION DE OPERACIONES DE DEPOSITOS»): si cambias la categoría de un depósito y dejas activo **«Recordar para los depósitos de…»**, los próximos depósitos del mismo origen llegan ya clasificados. Si el SMS no dice de dónde viene el dinero, no se puede recordar.
+**La app aprende de tus correcciones.** En los gastos recuerda el comercio. En los **ingresos por SMS recuerda el origen del depósito** (banco, cuenta y quién lo envía, por ejemplo «SECCION DE OPERACIONES DE DEPOSITOS»): si cambias la categoría de un depósito y activas **«Recordar para los depósitos de…»**, los próximos depósitos del mismo origen llegan ya clasificados. Si el SMS no dice de dónde viene el dinero, no se puede recordar.
 
 **Tus fuentes de ingreso.** Si creaste una fuente de ingreso con un SMS de ejemplo (ver [6.4](#64-ingresos)), un depósito que se le parece se vincula solo. Cuando la app no está segura, el **Centro de revisión** (aviso «Revisar» del Inicio, o Ajustes → «Revisar pendientes») te muestra la fila **«¿Es tu Sueldo?»** (lleva el nombre de tu fuente): confirmas con **«Sí, es mi pago»** o la descartas con **«No»** (un «No» no vuelve a preguntarse).
 
@@ -185,7 +185,7 @@ Historial completo de transacciones, con:
 - Cada tarjeta muestra descripción, fecha, banco, insignias (SMS, moneda) y monto (verde = ingreso, rojo = gasto).
 
 **Toca una transacción** para abrir el detalle, donde puedes:
-- Editar la **descripción**, la **moneda** y la **categoría**. En SMS de gastos puedes activar **«Recordar»** para ese comercio; en SMS de ingresos, **«Recordar para los depósitos de…»** guarda el origen del depósito (banco, cuenta y quién lo envía). La opción **«Aplicar también a N movimientos anteriores de este comercio»** (o «depósitos anteriores de este origen») corrige también los movimientos parecidos que no editaste a mano.
+- Editar la **descripción**, la **moneda** y la **categoría**. En SMS de gastos puedes activar **«Recordar»** para ese comercio; en SMS de ingresos, **«Recordar para los depósitos de…»** guarda el origen del depósito (banco, cuenta y quién lo envía). La opción **«Aplicar también a N movimientos anteriores de este comercio»** (o «depósitos anteriores de este origen») corrige también los movimientos parecidos que no editaste a mano. Los dos interruptores empiezan apagados: actívalos solo si quieres que la app aprenda o corrija los anteriores.
 - Ver el **SMS original** (si vino de un SMS).
 - Si fue una compra en cuotas, **«Convertir a Visacuota»**.
 - En un **ingreso**, **«Vincular a fuente de ingreso»** lo asigna a una de tus fuentes (toma su categoría y, si la fuente mueve tu período, el período empieza ese día); **«Quitar vínculo con la fuente»** lo suelta (la categoría se queda).
@@ -318,7 +318,7 @@ Botón **«Transferir»** («Transferir entre mis cuentas»; necesitas al menos 
 - **Otra moneda** (Q↔USD): la app sugiere cuánto recibe la cuenta de destino con el tipo de cambio de Ajustes y lo puedes corregir con lo que realmente recibió. No hay conversión confiable entre USD y EUR/£ (se toman 1:1).
 - **Si el destino es una tarjeta**, el botón te lleva a **«Registrar pago»** de esa tarjeta (con la cuenta de origen ya elegida): pagar la tarjeta no es un gasto nuevo y baja el saldo de la cuenta con la que pagas si lo lleva.
 - **Antes o después del SMS (Android)**: la app reconoce las transferencias entre tus cuentas por pares de SMS (la salida y la entrada). Si registras la transferencia a mano y el SMS del banco **ya llegó** (mismo monto, hasta 36 horas), se une a él en vez de duplicarse (puedes elegir «No unir»). Si el SMS llega **después**, el Centro de revisión te ofrece **«Unirlas»**: se queda la tuya y se descarta el SMS repetido.
-- Si falta uno de los dos SMS, el Centro de revisión te pregunta **«¿A qué cuenta fue?»** (o de cuál vino) con tus cuentas como opciones, o **«A otra persona» / «Ingreso externo»** si no es tuya. Solo pregunta si tienes al menos dos cuentas que no sean tarjeta.
+- Si falta uno de los dos SMS, el Centro de revisión te pregunta **«¿A qué cuenta fue?»** (o de cuál vino) con tus cuentas como opciones, o **«A otra persona» / «Ingreso externo»** si no es tuya. Solo pregunta si tienes al menos dos cuentas que no sean tarjeta. Si el SMS no trae la cuenta, elige la cuenta a la que llegó (o de la que salió) el dinero, no la del banco que mandó el SMS. ¿Te equivocaste? El aviso de «Listo» trae **«Deshacer»**, y en el detalle del movimiento (Movimientos) está **«Ya no es transferencia»**: vuelve a ser gasto o ingreso y la pregunta vuelve a salir.
 - Si borras una transferencia hecha a mano, las cuentas de saldo manual recuperan lo que se les había movido.
 
 ### Visacuotas (compras en cuotas)

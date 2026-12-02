@@ -24,7 +24,7 @@ export interface TransferQuestionsModalProps {
     onChanged: () => void;
 }
 
-type NoticeState = { variant: "success" | "error"; text: string };
+type NoticeState = { variant: "success" | "error"; text: string; actionLabel?: string; onAction?: () => void };
 
 function shortDate(iso: string): string {
     const d = new Date(iso);
@@ -53,10 +53,31 @@ export function TransferQuestionsModal({ visible, items, transactions, accounts,
 
     if (!visible) return null;
 
-    const done = (id: string, text: string) => {
+    const done = (id: string, text: string, action?: { label: string; run: () => void }) => {
         setResolved(prev => new Set(prev).add(id));
-        setNotice({ variant: "success", text });
+        setNotice({ variant: "success", text, actionLabel: action?.label, onAction: action?.run });
         onChanged();
+    };
+
+    // «Deshacer» del aviso: el movimiento vuelve a ser gasto/ingreso y su pregunta vuelve a aparecer.
+    const undoPick = async (txId: string) => {
+        if (busy) return;
+        setBusy(`${txId}|undo`);
+        try {
+            await StorageService.undoTransferDestination(txId);
+            setResolved(prev => {
+                const next = new Set(prev);
+                next.delete(txId);
+                return next;
+            });
+            onChanged();
+            setNotice({ variant: "success", text: "Listo: se deshizo." });
+        } catch (e) {
+            console.warn("undoTransferDestination error:", e);
+            setNotice({ variant: "error", text: "No se pudo deshacer. Prueba de nuevo." });
+        } finally {
+            setBusy(null);
+        }
     };
 
     const pick = async (item: UnpairedTransfer, acc: Account) => {
@@ -70,7 +91,8 @@ export function TransferQuestionsModal({ visible, items, transactions, accounts,
             await StorageService.assignTransferDestination(item.txId, acc.id, toAmount);
             done(item.txId, item.direction === "out"
                 ? `Listo: la salida fue a «${acc.name}». Ya no cuenta como gasto.`
-                : `Listo: la entrada vino de «${acc.name}». Ya no cuenta como ingreso.`);
+                : `Listo: la entrada vino de «${acc.name}». Ya no cuenta como ingreso.`,
+                { label: "Deshacer", run: () => { void undoPick(item.txId); } });
         } catch (e) {
             console.warn("assignTransferDestination error:", e);
             setNotice({ variant: "error", text: "No se pudo guardar. No se modificó nada. Prueba de nuevo." });
@@ -117,7 +139,15 @@ export function TransferQuestionsModal({ visible, items, transactions, accounts,
                 text="Mover dinero entre tus cuentas no es un gasto ni un ingreso. Elige la cuenta y la app lo deja como transferencia."
                 style={s.notice}
             />
-            {!!notice && <InlineNotice variant={notice.variant} text={notice.text} style={s.notice} />}
+            {!!notice && (
+                <InlineNotice
+                    variant={notice.variant}
+                    text={notice.text}
+                    actionLabel={notice.actionLabel}
+                    onAction={notice.onAction}
+                    style={s.notice}
+                />
+            )}
 
             {rows.length === 0 ? (
                 <View style={s.empty}>
@@ -165,6 +195,13 @@ export function TransferQuestionsModal({ visible, items, transactions, accounts,
                             )}
 
                             <Text style={s.hint}>{out ? "¿A qué cuenta tuya fue?" : "¿De qué cuenta tuya vino?"}</Text>
+                            {!tx.accountId && (
+                                <Text style={s.hint}>
+                                    {out
+                                        ? "Elige la cuenta a la que llegó el dinero, no la del banco que mandó el SMS."
+                                        : "Elige la cuenta de la que salió el dinero, no la del banco que mandó el SMS."}
+                                </Text>
+                            )}
                             <View style={s.chips}>
                                 {cands.map(acc => {
                                     const blocked = item.currency !== acc.currency && !reliableConversion(item.currency, acc.currency);

@@ -218,6 +218,47 @@ console.log('\n=== (f) Revisión de lo ya importado ===');
   check('(f) R1 con fecha correcta → sin propuestas', reviewImportedSms([okTx], new Set()).length === 0);
 }
 
+// (f3) B1 del informe 2-dic: lo que la persona confirmó como transferencia no se revierte a gasto.
+console.log('\n=== (f3) Revisión: transferencias confirmadas y tipo editado a mano ===');
+{
+  const b1 = byId('B1');
+  const rx = b1.receivedAt as number;
+  const base = legacyTx('sms_h_tif', B1_BODY, rx, { amount: 200, bank: 'BANRURAL', category: 'transfer' });
+  const noTypeOrCat = (items: ReturnType<typeof reviewImportedSms>) =>
+    items.every(i => i.action !== 'remove' && i.proposed?.type === undefined && i.proposed?.category === undefined);
+
+  // (a) asignada con «¿A qué cuenta fue?»: type transfer + transferPrev + toAccountId.
+  const assigned: Transaction = {
+    ...base, type: 'transfer', category: 'transfer', toAccountId: 'acc_bac',
+    transferPrev: { type: 'expense', category: 'transfer' },
+  };
+  const ia = reviewImportedSms([assigned], new Set());
+  check('(f3a) transferencia asignada → sin proponer tipo ni categoría', noTypeOrCat(ia), JSON.stringify(ia.map(i => i.proposed)));
+
+  // (b) la misma, emparejada (transferPairId).
+  const paired: Transaction = { ...base, type: 'transfer', category: 'transfer', transferPairId: 'pair_1' };
+  const ib = reviewImportedSms([paired], new Set());
+  check('(f3b) transferencia emparejada → sin proponer tipo ni categoría', noTypeOrCat(ib), JSON.stringify(ib.map(i => i.proposed)));
+
+  // (c) gasto con categoryEditedAt cuyo SMS se clasifica como ingreso: no se propone el tipo.
+  const s19 = byId('S19');
+  const edited = legacyTx('sms_h_s19', s19.body, s19.receivedAt ?? rx, {
+    amount: 3250, bank: 'BANRURAL', type: 'expense', category: 'food', categoryEditedAt: new Date(rx).toISOString(),
+  });
+  const ic = reviewImportedSms([edited], new Set());
+  check('(f3c) categoryEditedAt → sin proponer el tipo', ic.every(i => i.proposed?.type === undefined), JSON.stringify(ic.map(i => i.proposed)));
+
+  // (d) controles: sin marcas, la revisión propone lo mismo que antes.
+  const plainOther = { ...base, category: 'other' };
+  const id1 = reviewImportedSms([plainOther], new Set());
+  check('(f3d) B1 sin marcas como «other» → propone la categoría transfer',
+    id1.length === 1 && id1[0].action === 'fix' && id1[0].proposed?.category === 'transfer', JSON.stringify(id1.map(i => i.proposed)));
+  const plainEdited = { ...edited, categoryEditedAt: undefined };
+  const id2 = reviewImportedSms([plainEdited], new Set());
+  check('(f3d) S19 sin categoryEditedAt guardado como gasto → propone el tipo income',
+    id2.length === 1 && id2[0].proposed?.type === 'income', JSON.stringify(id2.map(i => i.proposed)));
+}
+
 // ─────────────────────────────────────────────────────────────
 // (b2) emparejamiento de comisiones
 // ─────────────────────────────────────────────────────────────

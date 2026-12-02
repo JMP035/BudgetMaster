@@ -1139,6 +1139,9 @@ export function reasonLabelFor(kind: SmsKind): string {
  * Las categorías solo se proponen si hoy son 'other', vienen de una regla
  * aprendida, cambian de familia (transferencia/comisión) o son una comisión
  * emparejada; y nunca sobre movimientos con `categoryEditedAt`.
+ * Nunca toca el tipo ni la categoría de un movimiento que la persona confirmó como transferencia
+ * entre sus cuentas o pago de tarjeta (type 'transfer', transferPairId, cardPayment o transferPrev),
+ * ni propone eliminarlo; y nunca cambia el tipo de uno con `categoryEditedAt`. La fecha sí se corrige.
  */
 export function reviewImportedSms(
   txs: Transaction[],
@@ -1173,8 +1176,12 @@ export function reviewImportedSms(
     let c = classified.get(t.id);
     if (!c) continue;
     const ts = Date.parse(t.date);
+    // Confirmado por la persona como transferencia o pago de tarjeta: no se revierte a gasto/ingreso.
+    const userNeutral = t.type === 'transfer' || !!t.transferPairId || !!t.cardPayment || !!t.transferPrev;
+    const userEdited = !!t.categoryEditedAt;
 
     if (!c.accepted) {
+      if (userNeutral) continue;
       items.push({ txId: t.id, action: 'remove', reasonLabel: reasonLabelFor(c.kind), original: t });
       continue;
     }
@@ -1185,12 +1192,12 @@ export function reviewImportedSms(
     }
 
     const proposed: NonNullable<SmsReviewItem['proposed']> = {};
-    const typeChanged = c.txType !== t.type;
+    const typeChanged = !userNeutral && !userEdited && c.txType !== t.type;
     const dayChanged = !isNaN(ts) && !sameLocalDay(c.occurredAt, new Date(ts));
     // Un "Salario" que el usuario eligió a mano (categoryEditedAt) nunca se vuelve a proponer.
-    const salaryChanged = !t.categoryEditedAt && t.type === 'income' && t.category === 'salary' && c.category !== 'salary';
+    const salaryChanged = !userNeutral && !t.categoryEditedAt && t.type === 'income' && t.category === 'salary' && c.category !== 'salary';
     const learned = c.reason.includes('|learned');
-    const categoryFix = !t.categoryEditedAt && !!c.category && c.category !== t.category && (
+    const categoryFix = !userNeutral && !t.categoryEditedAt && !!c.category && c.category !== t.category && (
       t.category === 'other' ||
       learned ||
       ['transfer', 'transfer_in', 'bank_fees'].includes(c.category) ||

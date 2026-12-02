@@ -1110,7 +1110,7 @@ export const TUTORIALS: Tutorial[] = [
                 title: '6. ¿A qué cuenta fue?',
                 lead: 'Si el banco manda solo uno de los dos SMS de una transferencia, el Centro de revisión te pregunta «¿A qué cuenta fue?» con tus cuentas como opciones (o «A otra persona» / «Ingreso externo» si no es tuya).',
                 noSmsLead: 'Sin SMS, cada transferencia la registras tú con «Transferir».',
-                description: 'Elegida la cuenta, deja de contar como gasto o ingreso.',
+                description: 'Elegida la cuenta, deja de contar como gasto o ingreso.\n\nSi te equivocas, toca «Deshacer» en el aviso, o abre el movimiento y toca «Ya no es transferencia».',
                 noSmsDescription: 'Eliges origen, destino, monto y fecha, y la app mueve los saldos de las cuentas que los llevan.',
                 emptyHint: 'Necesitas al menos dos cuentas que no sean tarjeta de crédito para transferir. Crea la segunda con el botón +.',
             },

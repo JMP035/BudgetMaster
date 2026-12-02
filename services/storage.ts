@@ -11,7 +11,7 @@ import { applyCardPaymentMatch, applyCardPaymentProposal, buildCardPaymentTxs, c
 import type { CardPaymentMatch } from './CardStatement';
 import { applyManualEffects, balanceModeOf, planBalanceAnchorsUndo, planManualEffectsRevert, planSmsBalanceAnchors, withBalanceAnchor } from './Balances';
 import type { BalanceAnchorRecord } from './Balances';
-import { planAssignTransferDestination, planDismissTransferQuestion } from './TransferQuestions';
+import { planAssignTransferDestination, planDismissTransferQuestion, planUndoTransferDestination } from './TransferQuestions';
 import { planIncomeLink, sanitizeIncomeSources } from './IncomeSources';
 import {
   cycleKeyFor, cycleKeyFromFeTxId, dueDateInPeriod, fixedCycleConfig, fixedIdFromFeTxId, normalizeCycleKey,
@@ -2254,6 +2254,18 @@ export const StorageService = {
     if (!planned) return txs;
     const next = txs.map(t => (t.id === txId ? planned : t));
     // Los SMS no cambian el saldo guardado de una cuenta manual; las de modo auto lo derivan del movimiento.
+    await this.saveTransactions(next);
+    return next;
+  },
+
+  /** Deshace «¿A qué cuenta fue?»: el movimiento vuelve a su tipo y categoría de antes y la pregunta vuelve a salir. */
+  async undoTransferDestination(txId: string): Promise<Transaction[]> {
+    const txs = await this.getTransactions();
+    const tx = txs.find(t => t.id === txId);
+    const planned = tx ? planUndoTransferDestination(tx) : null;
+    if (!planned) return txs;
+    const next = txs.map(t => (t.id === txId ? planned : t));
+    // Igual que al asignar: no se tocan los saldos guardados a mano.
     await this.saveTransactions(next);
     return next;
   },
