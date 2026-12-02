@@ -1,4 +1,4 @@
-// Prueba anti-voseo: la app habla de «tú», nunca de «vos». Recorre services/, app/, context/, components/ y widgets/
+// Prueba anti-voseo y anti-«usted»: la app habla de «tú», nunca de «vos» ni de «usted». Recorre services/, app/, context/, components/ y widgets/
 // (.ts/.tsx) y falla si encuentra voseo en algo que el usuario puede leer (cadenas, plantillas, JSX, regex).
 // Ignora los comentarios (// y /* */). Usa listas CERRADAS de voseo y, además, dos búsquedas generales con lista
 // cerrada de palabras LEGÍTIMAS (un enclítico sin tilde —«ingresalo», «revisalas»— o un acabado en á/é/í que no se
@@ -57,6 +57,15 @@ const ENCLITICS = [
 const WORDS = Array.from(new Set([...PRESENT_AND_IMPERATIVE, ...ENCLITICS]));
 // Límites de palabra con Unicode (\b no entiende las tildes en JS): ni letra, ni dígito, ni «_» a los lados.
 const VOSEO_RE = new RegExp(`(?<![\\p{L}\\p{N}_])(${WORDS.join('|')})(?![\\p{L}\\p{N}_])`, 'giu');
+
+// ── Lista cerrada de «usted» (E1 del informe 2-dic) ─────────────────────────────────────────────────
+// Imperativos y formas de «usted» que el asistente usaba («Intente de nuevo», «toque Confirmar»…). En «tú» son
+// «intenta», «toca»… Las formas iguales en 3.ª persona sin ambigüedad de tratamiento («puede», «necesita») no entran.
+const USTED = [
+  'escriba', 'intente', 'indique', 'toque', 'confirme', 'revise', 'vuelva', 'elija', 'seleccione', 'ingrese', 'presione',
+  'pulse', 'agregue', 'registre', 'verifique', 'asegúrese', 'usted', 'ustedes', 'desea',
+];
+const USTED_RE = new RegExp(`(?<![\\p{L}\\p{N}_])(${USTED.join('|')})(?![\\p{L}\\p{N}_])`, 'giu');
 
 // ── Lista blanca (explícita y mínima) ────────────────────────────────────────────────────────────────
 // Archivos que NO son texto que ve el usuario: reconocen lo que el usuario ESCRIBE (puede escribir en voseo, el
@@ -224,6 +233,39 @@ function findGeneral(src: string): Finding[] {
   return found;
 }
 
+// Líneas sueltas donde una palabra de la lista USTED es legítima (no es un trato de «usted» en texto visible).
+const USTED_WHITELIST_LINES: { file: string; contains: string; why: string }[] = [
+  { file: 'services/assistant/GeminiContext.ts', contains: 'Usted es', why: 'prompt al modelo (no lo ve el usuario; ya le pide tutear)' },
+  { file: 'services/assistant/GeminiContext.ts', contains: 'Responda', why: 'prompt al modelo (no lo ve el usuario)' },
+  { file: 'services/assistant/GeminiContext.ts', contains: 'tratamiento de «usted»', why: 'prompt al modelo: le prohíbe el «usted»' },
+  { file: 'services/assistant/Dialogue.ts', contains: "['ingreso', 'ingresos', 'entrada', 'cobro', 'ingrese'", why: 'palabras que el usuario ESCRIBE para decir «ingreso»' },
+  { file: 'services/assistant/GeminiContext.ts', contains: 'Usted no puede confirmar ni ejecutar', why: 'prompt al modelo (no lo ve el usuario)' },
+  { file: 'services/TutorialData.ts', contains: 'todos los tutoriales, a un toque.', why: 'sustantivo «un toque», no imperativo' },
+  { file: 'services/TutorialData.ts', contains: 'lo actualizas con un toque.', why: 'sustantivo «un toque», no imperativo' },
+  { file: 'services/TutorialData.ts', contains: '(cada toque te lleva a Agregar', why: 'sustantivo «cada toque», no imperativo' },
+  { file: 'services/TutorialData.ts', contains: 'el toque se ignora', why: 'sustantivo «el toque», no imperativo' },
+  { file: 'components/onboarding/StepUsd.tsx', contains: 'cuando vuelva la red', why: 'subjuntivo de 3.ª persona («cuando vuelva la red»), no trato de «usted»' },
+  { file: 'components/TutorialOverlay.tsx', contains: 'const pulse = Animated.loop(', why: 'nombre de variable (animación), no texto' },
+  { file: 'components/TutorialOverlay.tsx', contains: 'pulse.start();', why: 'nombre de variable (animación), no texto' },
+  { file: 'components/TutorialOverlay.tsx', contains: 'pulse.stop();', why: 'nombre de variable (animación), no texto' },
+];
+
+/** Busca las formas de «usted» de la lista cerrada en el texto sin comentarios. */
+function findUsted(src: string): Finding[] {
+  const lines = stripComments(src).split(/\r?\n/);
+  const found: Finding[] = [];
+  lines.forEach((text, idx) => {
+    USTED_RE.lastIndex = 0;
+    let m: RegExpExecArray | null;
+    while ((m = USTED_RE.exec(text)) !== null) found.push({ line: idx + 1, word: m[1], text: text.trim() });
+  });
+  return found;
+}
+
+function isUstedWhitelisted(file: string, f: Finding): boolean {
+  return USTED_WHITELIST_LINES.some(w => w.file === file && f.text.includes(w.contains));
+}
+
 function isWhitelistedLine(file: string, f: Finding): boolean {
   return WHITELIST_LINES.some(w => w.file === file && w.word === f.word.toLowerCase() && f.text.includes(w.contains));
 }
@@ -285,6 +327,18 @@ check('lista blanca: no ampara otra línea del mismo archivo', !isWhitelistedLin
 check('lista blanca: no ampara otros archivos', !isWhitelistedLine('components/Dashboard.tsx',
   { line: 1, word: 'podes', text: "if (/que (puedes|podes|sabes) (hacer|responder)/.test(msg)) {" }));
 
+// Detector de «usted»
+const ust = (s: string) => findUsted(s).map(f => f.word.toLowerCase());
+check('usted: marca «Intente de nuevo»', ust("'No se pudo guardar. Intente de nuevo.'").join() === 'intente');
+check('usted: marca «toque Confirmar» y «Indique»', ust('"Indique el día o toque Confirmar"').join() === 'indique,toque');
+check('usted: marca «¿Qué desea consultar?» y «usted»', ust('"¿Qué desea consultar, usted?"').join() === 'desea,usted');
+check('usted: marca «Asegúrese»', ust('"Asegúrese de guardar"').join() === 'asegúrese');
+check('usted: no marca la forma en «tú»', ust('"Intenta de nuevo, toca Confirmar, indica el día, revisa, elige"').length === 0);
+check('usted: no marca dentro de otra palabra («retoque», «ingresé»)', ust('"retoque ingresé deseable"').length === 0);
+check('usted: no marca comentarios', ust('// Intente de nuevo\nconst a = 1;').length === 0);
+check('usted: lista blanca del prompt de Gemini', isUstedWhitelisted('services/assistant/GeminiContext.ts', { line: 1, word: 'usted', text: "'Nunca uses el tratamiento de «usted».'" }));
+check('usted: la lista blanca no ampara otros archivos', !isUstedWhitelisted('components/AIAdvisor.tsx', { line: 1, word: 'usted', text: "'Usted es'" }));
+
 // ── Recorrido de los archivos ────────────────────────────────────────────────────────────────────────
 const ROOT = path.resolve(__dirname, '..');
 const DIRS = ['services', 'app', 'context', 'components', 'widgets'];
@@ -305,6 +359,10 @@ for (const rel of WHITELIST_FILES.keys()) {
 for (const w of WHITELIST_LINES) {
   check(`lista blanca: existe ${w.file}`, fs.existsSync(path.join(ROOT, w.file)));
 }
+for (const w of USTED_WHITELIST_LINES) {
+  const p = path.join(ROOT, w.file);
+  check(`lista blanca usted: existe la línea «${w.contains}» en ${w.file}`, fs.existsSync(p) && fs.readFileSync(p, 'utf8').includes(w.contains));
+}
 
 let scanned = 0;
 for (const dir of DIRS) {
@@ -316,6 +374,9 @@ for (const dir of DIRS) {
     const found = [...findVoseo(text), ...findGeneral(text)].filter(f => !isWhitelistedLine(rel, f));
     check(`sin voseo: ${rel}`, found.length === 0);
     for (const f of found) console.log(`  ${rel}:${f.line}:${f.word}   ${f.text.slice(0, 110)}`);
+    const usted = findUsted(text).filter(f => !isUstedWhitelisted(rel, f));
+    check(`usted en texto visible: ${rel}`, usted.length === 0);
+    for (const f of usted) console.log(`  usted en texto visible  ${rel}:${f.line}:${f.word}   ${f.text.slice(0, 110)}`);
   }
 }
 check('se recorrieron archivos de las 5 carpetas', scanned > 50, `solo ${scanned}`);

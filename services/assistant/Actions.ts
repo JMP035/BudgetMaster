@@ -151,7 +151,7 @@ const GOAL_SLOTS: SlotSpec[] = [
     key: 'name', type: 'text', label: 'Nombre', required: true,
     question: '¿Cómo se llama la meta?', description: 'Nombre corto de la meta (máx. 40 caracteres).',
   },
-  AMOUNT_SLOT('¿Cuánto quiere ahorrar?'),
+  AMOUNT_SLOT('¿Cuánto quieres ahorrar?'),
   {
     key: 'deadline', type: 'date_future', label: 'Fecha límite', required: true,
     question: '¿Para cuándo?', description: 'Fecha límite futura, formato YYYY-MM-DD.',
@@ -261,7 +261,7 @@ function currencyIssues(slots: SlotMap): ValidationIssue[] {
 
 const highAmountWarning = (slots: SlotMap): string[] => {
   const a = amountOf(slots);
-  return a !== undefined && a >= HIGH_AMOUNT && a < MAX_AMOUNT ? ['Monto inusualmente alto; revise antes de confirmar.'] : [];
+  return a !== undefined && a >= HIGH_AMOUNT && a < MAX_AMOUNT ? ['Monto inusualmente alto; revisa antes de confirmar.'] : [];
 };
 
 function catLabel(ctx: AssistantContext, id: string, type: 'expense' | 'income'): string {
@@ -592,9 +592,9 @@ const createTransaction: ActionSpec = {
       const when = formatShortDay(parseDateOnly(h.date) ?? ctx.now);
       const label = h.label.length > 40 ? h.label.slice(0, 39) + '…' : h.label;
       if (h.source === 'sms' && ctx.smsOn) {
-        out.push(`Ya hay un movimiento del banco (SMS) por ${money} el ${when}${label ? ` en ${label}` : ''}. Confirme solo si es otro movimiento.`);
+        out.push(`Ya hay un movimiento del banco (SMS) por ${money} el ${when}${label ? ` en ${label}` : ''}. Confirma solo si es otro movimiento.`);
       } else {
-        out.push(`Ya hay un movimiento similar por ${money} el ${when}${label ? ` (${label})` : ''}. Confirme solo si es otro movimiento.`);
+        out.push(`Ya hay un movimiento similar por ${money} el ${when}${label ? ` (${label})` : ''}. Confirma solo si es otro movimiento.`);
       }
     }
     return [...out, ...highAmountWarning(slots)];

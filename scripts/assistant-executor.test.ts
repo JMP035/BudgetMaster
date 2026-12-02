@@ -311,7 +311,7 @@ async function main(): Promise<void> {
     env.failOn.add('addSavingsGoal');
     const p = goalP();
     const r = await executeProposal(p, mkCtx(), env.deps);
-    check('meta error: al escribir → mensaje de guardado', !r.ok && r.error === SAVE_ERROR && SAVE_ERROR === 'No se pudo guardar. Intente de nuevo.');
+    check('meta error: al escribir → mensaje de guardado', !r.ok && r.error === SAVE_ERROR && SAVE_ERROR === 'No se pudo guardar. Intenta de nuevo.');
     check('meta error: no avisa a la app', env.cb.goals.length === 0 && env.goals.length === 0);
     env.failOn.clear();
     const r2 = await executeProposal(p, mkCtx(), env.deps);
@@ -739,7 +739,7 @@ async function main(): Promise<void> {
     const undo = (r.ok ? r.undo : undefined) as UndoToken;
     env.failOn.add('getTransactions');
     const u = await undoAction(undo, env.deps);
-    check('deshacer: error al leer', !u.ok && u.message === UNDO_ERROR && UNDO_ERROR === 'No se pudo deshacer. Intente de nuevo.');
+    check('deshacer: error al leer', !u.ok && u.message === UNDO_ERROR && UNDO_ERROR === 'No se pudo deshacer. Intenta de nuevo.');
     env.failOn.clear();
     env.failOn.add('deleteTransaction');
     const u2 = await undoAction(undo, env.deps);

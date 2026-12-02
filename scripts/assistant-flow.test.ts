@@ -336,7 +336,7 @@ check('goals_status: ahorrado Q = 1500', gs.totals[0].currency === 'Q' && near(g
 check('goals_status: ahorrado USD aparte', gs.totals[1].currency === 'USD' && near(gs.totals[1].amount, 100));
 check('goals_status: meta en USD conserva moneda', gs.rows[2].currency === 'USD');
 check('goals_status: nota de dólares', !!gs.note);
-check('goals_status: sin metas → emptyText', QUERIES.goals_status.run({}, mkCtx({ savingsGoals: [] })).emptyText === 'No tiene metas de ahorro activas.');
+check('goals_status: sin metas → emptyText', QUERIES.goals_status.run({}, mkCtx({ savingsGoals: [] })).emptyText === 'No tienes metas de ahorro activas.');
 check('goals_status: avance se limita a 100%', QUERIES.goals_status.run({}, mkCtx({ savingsGoals: [{ ...GOALS[0], currentAmount: 9000 }] })).rows[0].badge === '100%');
 
 // -- compactForModel --
@@ -528,7 +528,7 @@ check('build tx: DupHint del SMS', dupDraft.kind === 'create_transaction' && dup
 check('build tx: DupHint con la etiqueta del comercio', dupDraft.kind === 'create_transaction' && dupDraft.duplicates[0].label === 'SHELL');
 
 // -- warnings: monto alto --
-const HIGH = 'Monto inusualmente alto; revise antes de confirmar.';
+const HIGH = 'Monto inusualmente alto; revisa antes de confirmar.';
 check('monto alto: meta', W('create_goal', { ...goalOk, amount: 100000 }).includes(HIGH));
 check('monto alto: presupuesto', W('set_category_budget', { category: 'health', amount: 150000 }).includes(HIGH));
 check('monto alto: gasto fijo', W('create_fixed_expense', { name: 'Seguro', amount: 100000, day: 5 }).includes(HIGH));

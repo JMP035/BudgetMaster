@@ -248,7 +248,7 @@ export function ProposalEditSheet({ proposal, ctx, onSave, onClose }: ProposalEd
                             onPress={() => setPickerKey(k => (k === sp.key ? null : sp.key))}
                             activeOpacity={0.75}
                             accessibilityRole="button"
-                            accessibilityLabel={`${sp.label}: ${label}. Toque para cambiarla`}
+                            accessibilityLabel={`${sp.label}: ${label}. Toca para cambiarla`}
                         >
                             <GlassBackground radius={12} blur={false} />
                             <Ionicons name="calendar-outline" size={18} color={C.primaryLight} />

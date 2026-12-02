@@ -45,8 +45,8 @@ export interface ExecutorDeps {
   onGoals(g: SavingsGoal[]): void;
 }
 
-export const SAVE_ERROR = 'No se pudo guardar. Intente de nuevo.';
-export const UNDO_ERROR = 'No se pudo deshacer. Intente de nuevo.';
+export const SAVE_ERROR = 'No se pudo guardar. Intenta de nuevo.';
+export const UNDO_ERROR = 'No se pudo deshacer. Intenta de nuevo.';
 export const UNDO_CHANGED = 'Ya no se puede deshacer: el registro cambió después (por ejemplo, se unió con un SMS).';
 export const NOT_PENDING = 'Esta propuesta ya no está disponible.';
 export const ALREADY_DONE = 'Esta acción ya se ejecutó.';

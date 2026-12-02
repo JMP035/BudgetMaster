@@ -128,7 +128,7 @@ function askSlot(
       : key === 'account' ? '¿A cuál cuenta se refiere?'
         : key === 'amount' ? '¿Cuál es el monto correcto?' : (spec ? spec.question : '¿A cuál se refiere?');
   } else {
-    text = spec ? spec.question : '¿Puede indicarlo de nuevo?';
+    text = spec ? spec.question : '¿Puedes indicarlo de nuevo?';
     chips = spec && spec.chips ? spec.chips(ctx, clean) : [];
   }
   if (prefix) text = `${prefix} ${text}`;
@@ -242,7 +242,7 @@ export function parseSlotAnswer(spec: SlotSpec, raw: string, ctx: AssistantConte
       if (t.length === 1 && (t[0] === 'primero' || t[0] === 'primer')) return { value: 1 };
       const r = parseSpanishNumber(t, 0);
       if (r && r.consumed === t.length && r.value >= 1 && r.value <= 31) return { value: r.value };
-      return { error: 'Indique un día del mes entre 1 y 31.' };
+      return { error: 'Indica un día del mes entre 1 y 31.' };
     }
     case 'category_expense':
     case 'category_any': {
@@ -279,7 +279,7 @@ export function parseSlotAnswer(spec: SlotSpec, raw: string, ctx: AssistantConte
       const t = tokens(norm);
       if (t.some(w => ['gasto', 'gastos', 'egreso', 'egresos', 'gaste', 'pague', 'compre', 'salida'].indexOf(w) >= 0)) return { value: 'expense' };
       if (t.some(w => ['ingreso', 'ingresos', 'entrada', 'cobro', 'ingrese', 'gane', 'deposito'].indexOf(w) >= 0)) return { value: 'income' };
-      return { error: 'Indique si es un gasto o un ingreso.' };
+      return { error: 'Indica si es un gasto o un ingreso.' };
     }
     case 'merchant': {
       const name = cleanFreeName(raw, 60);
@@ -395,7 +395,7 @@ export function continueDialogue(
     if (failures >= MAX_FAILURES) {
       return {
         state: { active: null, lastProposalId: last },
-        out: { type: 'cancelled', text: `No logré entender ese dato, así que descarté ${TARGET_LABEL[a.target.id] ?? 'lo pendiente'}. Puede empezar de nuevo cuando quiera.` },
+        out: { type: 'cancelled', text: `No logré entender ese dato, así que descarté ${TARGET_LABEL[a.target.id] ?? 'lo pendiente'}. Puedes empezar de nuevo cuando quieras.` },
       };
     }
     return stateAsk(a.target, a.slots, ctx, a.origin, pendingKey ?? specs[0].key, failures, last, prefix, failures >= 2);

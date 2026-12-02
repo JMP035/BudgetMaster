@@ -48,7 +48,7 @@ const MAX_GEMINI_HISTORY = 20;
 const LOCAL_BANNER = "Modo local: entiendo consultas y órdenes en el teléfono, sin internet. Gemini es opcional (Ajustes).";
 
 /** Pregunta del botón «Consultar»: el `value` de cada chip se envía como si se hubiera escrito. */
-const QUERY_QUESTION = "¿Qué desea consultar?";
+const QUERY_QUESTION = "¿Qué quieres consultar?";
 const QUERY_CHIPS: Chip[] = [
     { label: "Gasto por categoría", value: "Cuánto gasté por categoría este período" },
     { label: "Movimientos de un comercio", value: "Muéstrame los movimientos" },
@@ -385,7 +385,7 @@ export default function AIAdvisor(props: Props) {
             });
             updateDialogue(outcome.state);
         } catch {
-            updateMessages(prev => [...prev, makeNotice("error", "No pude procesar el mensaje. Intente de nuevo.")]);
+            updateMessages(prev => [...prev, makeNotice("error", "No pude procesar el mensaje. Intenta de nuevo.")]);
         } finally {
             if (timer) clearTimeout(timer);
             setBusyBoth("idle");
@@ -399,7 +399,7 @@ export default function AIAdvisor(props: Props) {
             const lp = dialogueRef.current.lastProposalId;
             const pending = lp ? findProposal(lp) : null;
             if (!pending || pending.status !== "pending") {
-                updateMessages(prev => [...prev, makeUser(chip.label), makeNotice("info", "Listo. Escriba otra consulta u orden cuando quiera.")]);
+                updateMessages(prev => [...prev, makeUser(chip.label), makeNotice("info", "Listo. Escribe otra consulta u orden cuando quieras.")]);
                 return;
             }
         }
@@ -673,7 +673,7 @@ export default function AIAdvisor(props: Props) {
                     style={s.input}
                     value={input}
                     onChangeText={setInput}
-                    placeholder="Escriba una consulta u orden…"
+                    placeholder="Escribe una consulta u orden…"
                     placeholderTextColor={C.textMuted}
                     onSubmitEditing={() => { void handleSend(); }}
                     returnKeyType="send"

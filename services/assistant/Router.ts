@@ -80,12 +80,12 @@ export interface RouteOutcome {
 // Textos
 // ─────────────────────────────────────────────────────────────
 
-export const MSG_CONFIRM_BUTTON = 'Para guardar, toque Confirmar en la tarjeta.';
+export const MSG_CONFIRM_BUTTON = 'Para guardar, toca Confirmar en la tarjeta.';
 export const MSG_PROPOSAL_CANCELLED = 'Listo, descarté la propuesta.';
 export const MSG_PROPOSAL_UPDATED = 'Listo, actualicé la tarjeta.';
-export const MSG_NO_CHANGE = 'No identifiqué qué dato cambiar. Indique por ejemplo «no, eran 600» o toque Editar en la tarjeta.';
-export const MSG_CLARIFY = 'No estoy seguro de lo que necesita. ¿Cuál de estas opciones es?';
-export const MSG_ADVISOR_FAILED = 'No pude procesar esa consulta. Intente de nuevo.';
+export const MSG_NO_CHANGE = 'No identifiqué qué dato cambiar. Indica, por ejemplo, «no, eran 600», o toca Editar en la tarjeta.';
+export const MSG_CLARIFY = 'No estoy seguro de lo que necesitas. ¿Cuál de estas opciones es?';
+export const MSG_ADVISOR_FAILED = 'No pude procesar esa consulta. Intenta de nuevo.';
 
 export const GEMINI_NOTICES: Record<GeminiErrorKind, string> = {
   rate_limit: 'Gemini alcanzó su límite de solicitudes; respondo en modo local.',

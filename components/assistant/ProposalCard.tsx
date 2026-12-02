@@ -145,7 +145,7 @@ export function ProposalCard({ proposal, onConfirm, onEdit, onCancel, onLayout }
                     <StatusLine
                         icon="time-outline"
                         color={C.textSub}
-                        text="Venció: ya no se puede confirmar. Vuelva a pedirla si aún la necesita."
+                        text="Venció: ya no se puede confirmar. Vuelve a pedirla si aún la necesitas."
                     />
                 )}
                 {status === "failed" && (

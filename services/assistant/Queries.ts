@@ -474,7 +474,7 @@ function runGoalsStatus(_slots: SlotMap, ctx: AssistantContext): QueryResult {
   const res: QueryResult = {
     queryId: 'goals_status', title: 'Metas de ahorro', subtitle: 'Ahorrado hasta hoy', totals, rows, moreCount,
   };
-  if (goals.length === 0) res.emptyText = 'No tiene metas de ahorro activas.';
+  if (goals.length === 0) res.emptyText = 'No tienes metas de ahorro activas.';
   const note = foreignNote(totals.map(t => t.currency));
   if (note) res.note = note;
   return res;
