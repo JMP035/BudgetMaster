@@ -3,7 +3,7 @@
 Para: quien prueba la app en su teléfono Android (sin conocimientos técnicos).
 Objetivo: comprobar, función por función, que todo sirve antes de escribir el manual de usuario.
 
-Revisado contra el código de BudgetMaster 1.0.0 el 18 de noviembre de 2026. Contiene **P-01 y las pruebas T-01 a T-142** (143 en total). Las pruebas T-77 a T-111 comprueban las correcciones más recientes (score por período, deuda viva, tarjetas con corte y pago, ciclo semanal e irregular, presupuesto repartido por período, asesor local, tono «tú», «Pegar SMS» sin permiso, widget con ingresos irregulares, la regla exacta del patrimonio y las correcciones de la auditoría final: deudas del onboarding, reinicio de gastos fijos, deshacer sincronización, capacidad con ingreso declarado y visacuotas terminadas) y las del bloque G2 de la auditoría final (el «+ gasto» del widget con la app abierta, el widget con la foto al día, borrar todos los datos, los avisos de presupuesto, el permiso de notificaciones y la advertencia de la huella en el widget) y las del bloque de Estadísticas y gastos fijos con cuenta (T-112 a T-122: cuadros tocables y vista de ahorro explicada, aviso de transferencias sin clasificar con su interruptor, selector Q/$, «Revisar» con las preguntas «¿A qué cuenta fue?», «PENDIENTE» en una línea, y el gasto fijo con cuenta o tarjeta con su emparejamiento por SMS) y T-123 (el formato de los tutoriales: pasos cortos con frase clave, viñetas y resaltes). Las pruebas T-124 a T-142 comprueban los pendientes pequeños del informe de pruebas del 2 de diciembre de 2026 (transferencias confirmadas y «Deshacer», porcentajes y plurales, fijos en dólares, la franja bajo la hora, fechas, la cuenta al anotar un movimiento, el tono «tú» del asistente y elegir qué estado de la tarjeta pagar).
+Revisado contra el código de BudgetMaster 1.0.0 el 18 de noviembre de 2026. Contiene **P-01 y las pruebas T-01 a T-159** (160 en total). Las pruebas T-77 a T-111 comprueban las correcciones más recientes (score por período, deuda viva, tarjetas con corte y pago, ciclo semanal e irregular, presupuesto repartido por período, asesor local, tono «tú», «Pegar SMS» sin permiso, widget con ingresos irregulares, la regla exacta del patrimonio y las correcciones de la auditoría final: deudas del onboarding, reinicio de gastos fijos, deshacer sincronización, capacidad con ingreso declarado y visacuotas terminadas) y las del bloque G2 de la auditoría final (el «+ gasto» del widget con la app abierta, el widget con la foto al día, borrar todos los datos, los avisos de presupuesto, el permiso de notificaciones y la advertencia de la huella en el widget) y las del bloque de Estadísticas y gastos fijos con cuenta (T-112 a T-122: cuadros tocables y vista de ahorro explicada, aviso de transferencias sin clasificar con su interruptor, selector Q/$, «Revisar» con las preguntas «¿A qué cuenta fue?», «PENDIENTE» en una línea, y el gasto fijo con cuenta o tarjeta con su emparejamiento por SMS) y T-123 (el formato de los tutoriales: pasos cortos con frase clave, viñetas y resaltes). Las pruebas T-124 a T-142 comprueban los pendientes pequeños del informe de pruebas del 2 de diciembre de 2026 (transferencias confirmadas y «Deshacer», porcentajes y plurales, fijos en dólares, la franja bajo la hora, fechas, la cuenta al anotar un movimiento, el tono «tú» del asistente y elegir qué estado de la tarjeta pagar). Las pruebas T-143 a T-159 comprueban las decisiones del informe del 2 de diciembre: las transferencias por aclarar que no suman (reemplazan a T-114 y T-115), la «Deuda total» de la tarjeta, «¿Crear también el gasto?» en los fijos, la barra inferior con nombre solo en la activa, pagar dólares con quetzales y el día en que se cargan las cuotas.
 
 Cómo usarlo: sigue cada prueba en orden. Marca **✅ pasó**, **❌ falló** o **⚠️ raro** y anota qué viste.
 Si algo falla, no sigas adivinando: anota los pasos y toma una captura (ver "Cómo reportar un problema" al final).
@@ -458,7 +458,7 @@ Recorre cada uno desde la guía del Inicio (Centro de ayuda): **Tu período**, *
 
 ---
 
-## 20. Correcciones recientes (T-77 a T-142)
+## 20. Correcciones recientes (T-77 a T-159)
 
 Estas pruebas comprueban lo corregido en los últimos cambios. Varias cambian tu ciclo o tu presupuesto **temporalmente**: al terminar, vuelve a poner tu configuración real (anótala antes, ver la sección 0).
 
@@ -800,7 +800,7 @@ Estas pruebas usan la pestaña **Estadísticas** y **Presupuesto → Gastos Fijo
 3. Elige un período donde ahorraste el 20 % o más. Esperado: «Excelente: superas el 20% recomendado» y la frase «Te quedó Q …: entró Q … y gastaste Q ….».
 4. En todos los casos, «LO QUE MÁS PESA» lista hasta tres categorías de gasto con su monto y porcentaje, y una frase dice «Lo que más pesó fue …».
 
-**T-114 — Aviso de transferencias sin clasificar en el período actual y en el anterior (Android con SMS)**
+**T-114 — Aviso de transferencias sin clasificar en el período actual y en el anterior (Android con SMS)** — *Reemplazada por T-143 a T-149 (D-1): ya no hay interruptor y las transferencias por aclarar no suman. Se conserva como referencia.*
 Preparación: ten en el **período anterior** una transferencia que vino de un SMS del banco, sin su otra mitad, y otra parecida en el período actual. Si no las tienes, pega un SMS de transferencia de otro banco de tu lista de datos de ejemplo.
 1. En **Estadísticas → Per. Actual**. Esperado: una tarjeta con el aviso «Q … en transferencias sin clasificar: puede que sea dinero entre tus cuentas. Por ahora se cuentan como gasto o ingreso.» y el interruptor «Sin transferencias».
 2. Cambia a **Per. Anterior**. Esperado: el aviso también aparece, con el monto de ese período.
@@ -809,7 +809,7 @@ Preparación: ten en el **período anterior** una transferencia que vino de un S
 5. Apaga los SMS en Ajustes. Esperado: para las transferencias que vinieron de SMS, el aviso dice «Activa los SMS en Ajustes para aclararlas en el Centro de revisión.» y el botón no aparece. Con una sola cuenta que no sea tarjeta dice «Para aclararlas necesitas al menos dos cuentas que no sean tarjeta.».
 6. Si ya respondiste «A otra persona» o «Ingreso externo» a esa pregunta, el aviso dice «Ya respondiste estas preguntas antes («A otra persona» o «Ingreso externo»); si fue dinero entre tus cuentas, cambia su categoría en Movimientos.».
 
-**T-115 — Interruptor «Sin transferencias»**
+**T-115 — Interruptor «Sin transferencias»** — *Reemplazada por T-143 a T-149 (D-1): el interruptor se quitó. Se conserva como referencia.*
 1. Con el aviso de T-114 visible, anota los totales de INGRESOS y GASTOS y activa **«Sin transferencias»**. Esperado: los totales bajan o suben según esas transferencias, el pastel y la vista AHORRO cambian, y el aviso dice «… No se cuentan en esta pantalla.».
 2. Mira las tarjetas de más abajo (comparativa de 6 meses, gasto promedio diario, gasto por banco). Esperado: también dejan de contar esas transferencias.
 3. Desactiva el interruptor. Esperado: todo vuelve a como estaba. El interruptor **no borra nada**: abre Movimientos y comprueba que los movimientos siguen ahí.
@@ -966,6 +966,99 @@ Estas pruebas comprueban los pendientes pequeños del informe del 2 de diciembre
 2. Toca el chip del estado más reciente. Esperado: el subtítulo y los montos precargados cambian a ese estado (lo que habías escrito se borra).
 3. Paga el antiguo completo y vuelve a abrir **«Registrar pago»**. Esperado: ya no hay selector (solo queda el último estado). «Ingresar monto real» trae el mismo selector.
 
+### Decisiones del informe del 2 de diciembre (T-143 en adelante)
+
+Estas pruebas comprueban las decisiones D-1, D-3, D-5, D-7, D-8 y D-10 del informe del 2 de diciembre de 2026. Las de transferencias necesitan Android con SMS, salvo T-148.
+
+**T-143 — Una transferencia sin destino no suma (Android con SMS)**
+Preparación: un SMS de transferencia enviada (por ejemplo «Transferencia a terceros» de BAC) sin su otra mitad, en el período actual. Anota antes el anillo del Inicio y los GASTOS de Estadísticas.
+1. Sincroniza. Esperado: el anillo del Inicio **no sube** por esa transferencia y justo debajo aparece **«Por aclarar: Q … Son transferencias que todavía no cuentan como gasto ni como ingreso.»** con el botón **«Aclarar»**.
+2. En **Estadísticas → Per. Actual**. Esperado: GASTOS no la incluye y arriba sale «Q … en transferencias por aclarar: no se cuentan como gasto ni ingreso hasta que digas a dónde fueron.».
+3. En el **Asesor**, pregunta «¿cómo voy?». Esperado: la cifra de gasto no la incluye y una línea dice «Hay Q … en transferencias por aclarar que no cuento como gasto; acláralas en el Centro de revisión.».
+4. En «Recientes» del Inicio. Esperado: se ve como transferencia («→ Q …», en gris) con la etiqueta «por aclarar».
+
+**T-144 — «Aclarar» abre el Centro o las preguntas**
+1. Con SMS activos y al menos dos cuentas que no sean tarjeta, toca **«Aclarar»** en el Inicio. Esperado: se abre el **Centro de revisión** completo.
+2. Con una sola cuenta que no sea tarjeta (o con los SMS apagados), toca **«Aclarar»**. Esperado: se abre directo **«¿A qué cuenta fue?»** con esa transferencia.
+3. En Estadísticas, **«Aclarar en el Centro de revisión»** hace lo mismo.
+
+**T-145 — «A otra persona» suma como gasto, y «Deshacer» la devuelve**
+1. En «¿A qué cuenta fue?», toca **«A otra persona»**. Esperado: el aviso dice «Listo: ahora cuenta como gasto.» con **«Deshacer»**; el anillo sube por ese monto y la fila «Por aclarar» desaparece (si era la única).
+2. Toca **«Deshacer»**. Esperado: «Listo: se deshizo. Vuelve a estar por aclarar.»; el anillo baja otra vez y la pregunta vuelve.
+3. En una entrada de dinero, el chip dice «Ingreso externo» y el aviso «Listo: ahora cuenta como ingreso.».
+
+**T-146 — «Pago de tarjeta» desde las preguntas**
+Preparación: una tarjeta activa con un estado que debe quetzales.
+1. En una salida por aclarar, toca el chip **«Pago de {tu tarjeta}»**. Esperado: «Listo: es el pago de «…». No cuenta como gasto.»; en Cuentas, el estado más antiguo que debía algo muestra ese pago.
+2. Si el estado solo debe dólares y la salida es en quetzales. Esperado: no se aplica y sale «Para pagar dólares con quetzales usa «Registrar pago» en Cuentas.».
+
+**T-147 — «Fue a otra persona» y «Volver a «por aclarar»» en el detalle**
+1. En **Movimientos**, la transferencia lleva la etiqueta **«Por aclarar»**. Ábrela. Esperado: «Por aclarar: no cuenta como gasto hasta que digas a dónde fue.» con **«Fue a otra persona»** y **«Fue entre mis cuentas»**.
+2. Toca **«Fue a otra persona»**. Esperado: se cierra el detalle; al abrirlo de nuevo dice «A otra persona: cuenta como gasto» con el botón **«Volver a «por aclarar»»**.
+3. Toca **«Volver a «por aclarar»»**. Esperado: vuelve a «Por aclarar» y deja de sumar.
+4. Toca **«Fue entre mis cuentas»**. Esperado: se abre «¿A qué cuenta fue?» solo con esa transferencia.
+
+**T-148 — Un registro manual de Transferencia sí cuenta (cualquier teléfono)**
+1. En **Agregar**, elige Gasto y la categoría **Transferencia**. Esperado: debajo de las categorías aparece «Así se cuenta como gasto. Si moviste dinero entre tus cuentas, usa «Transferir» en Cuentas.» (con Ingreso: «… como ingreso.»).
+2. Guárdalo. Esperado: el anillo sube por ese monto, no aparece «Por aclarar» y en Presupuesto → Categorías se ve «Transferencia» entre las categorías sin presupuesto.
+
+**T-149 — Estadísticas ya no tiene el interruptor**
+1. Con una transferencia por aclarar, abre **Estadísticas**. Esperado: el recuadro «… en transferencias por aclarar …» **no** tiene el interruptor «Sin transferencias» ni la nota de los registros a mano; los totales ya la dejan fuera. Con los SMS apagados dice también «Activa los SMS en Ajustes para aclararlas en el Centro de revisión.».
+
+**T-150 — Lo que ya contestaste sigue contando (después de actualizar)**
+Preparación: en la versión anterior, una pregunta «¿A qué cuenta fue?» contestada con «A otra persona».
+1. Actualiza la app y ábrela. Esperado: esa transferencia **sigue contando como gasto** (el anillo no baja), no aparece «Por aclarar» por ella y, en su detalle, dice «A otra persona: cuenta como gasto».
+
+**T-151 — «Deuda total» de la tarjeta**
+Preparación: una tarjeta con un estado sin pagar, algo gastado en el ciclo abierto y una visacuota.
+1. En **Cuentas**, mira la columna derecha de la tarjeta. Esperado: «Deuda total» y el monto en ámbar (los dólares debajo, si hay); si algún estado es estimado, debajo dice «estimada». Sin nada que pagar: «Sin deuda».
+2. Bajo «Ciclo abierto». Esperado: «Estados por pagar Q … · Ciclo abierto Q … · Cuotas por venir Q …» (solo las partes mayores que 0).
+3. La cuota mensual de la visacuota sigue en pequeño, debajo del nombre («Cuota mensual: …»).
+4. Registra un pago parcial. Esperado: la deuda total baja por ese monto.
+
+**T-152 — «DEUDA TARJETAS» en el resumen de Cuentas**
+1. Mira el resumen de arriba en Cuentas. Esperado: después de «VISACUOTAS PEND.» aparece **«DEUDA TARJETAS»** con la suma de la deuda total de tus tarjetas activas (dólares debajo si hay). **NETO Q no cambia** (no se resta).
+
+**T-153 — «¿Crear también el gasto?» al marcar un fijo pagado**
+Preparación: un gasto fijo con AUTO activado.
+1. Toca su casilla. Esperado: el diálogo «¿Crear también el gasto?» con «Se anota … por Q … en Movimientos (en {cuenta}).» y los botones **«Sí, crear gasto»** y **«Solo marcar pagado»**.
+2. Elige **«Solo marcar pagado»** y la fecha. Esperado: queda pagado y **no** aparece ningún movimiento nuevo.
+3. Desmárcalo y márcalo otra vez con **«Sí, crear gasto»**. Esperado: aparece el movimiento; al desmarcarlo, se borra.
+4. Cierra el diálogo sin elegir. Esperado: no se marca nada.
+5. Con AUTO apagado. Esperado: no pregunta (va directo a la fecha) y no crea movimiento. El formulario del gasto fijo dice «Al marcarlo pagado, la app te ofrece anotar el gasto en Movimientos.».
+
+**T-154 — Barra inferior: solo la activa con nombre**
+1. Mira la barra de abajo en un teléfono pequeño y en uno normal. Esperado: la pestaña activa se ensancha y muestra su nombre completo («Estadísticas», «Presupuesto») sin achicarse; las demás muestran solo el ícono. El botón cobre central «+» no cambia.
+2. Con **TalkBack** activo, recorre la barra. Esperado: lee el nombre de cada pestaña («Inicio», «Movimientos», «Agregar»…) y cuál está seleccionada.
+3. Corre el tutorial «Primeros pasos». Esperado: cada paso de la barra señala la pestaña correcta.
+
+**T-155 — Pestañas internas en dos líneas**
+1. Abre **Presupuesto**. Esperado: «Gastos Fijos» (y cualquier pestaña larga) se parte en dos líneas sin achicar la letra y sin cortarse.
+
+**T-156 — Pagar dólares con quetzales**
+Preparación: una tarjeta con estado en dólares y una cuenta en quetzales con saldo «Automático» o «Manual».
+1. Toca **«Registrar pago»**, escribe el pago en dólares y elige la cuenta en quetzales. Esperado: bajo el monto aparece **«LO PAGASTE EN QUETZALES»** con una sugerencia (tipo de cambio de Ajustes) y «Escribe lo que de verdad salió de {cuenta}; el banco usa su propio tipo de cambio.».
+2. Cambia el monto en dólares sin tocar el de quetzales. Esperado: la sugerencia se recalcula. Escribe tú el monto en quetzales. Esperado: ya no cambia solo.
+3. El texto de abajo dice «El pago baja Q … de {cuenta} y deja pagados $ … del estado: no es un gasto nuevo.». Registra. Esperado: la cuenta en quetzales baja ese monto y el estado queda pagado en dólares.
+4. Deja el campo vacío y registra. Esperado: «Revisa lo que pagaste en quetzales.».
+5. Con una cuenta en dólares, el formulario es el de siempre (sin campo extra).
+
+**T-157 — Unión con el SMS de la salida (Android con SMS)**
+Preparación: ya llegó el SMS de la salida de tu cuenta por el mismo monto en quetzales (hasta 36 horas).
+1. En «Registrar pago» con esa cuenta y ese monto. Esperado: aviso «Se une con el SMS de {banco} por Q … del …: no se descuenta dos veces.».
+2. Registra. Esperado: la cuenta baja **una sola vez** y esa salida deja de estar «Por aclarar».
+3. Borra el pago desde Movimientos. Esperado: la salida vuelve a ser «Por aclarar» y el saldo vuelve a como estaba antes del pago.
+
+**T-158 — «Las cuotas se cargan el día 10»**
+Preparación: una tarjeta con corte el 9 y una visacuota.
+1. Edita la tarjeta y escribe **10** en «Las cuotas se cargan el día». Esperado: el hint dice «Si tu banco carga las cuotas de visacuotas otro día (BAC: el 10), escríbelo; si no, déjalo vacío.».
+2. Guarda. Esperado: en Visacuotas, «Próxima cuota» pasa al día 10 (por ejemplo «10 dic»).
+3. Llegado el día 10. Esperado: el cargo de la cuota aparece ese día en el «Ciclo abierto»; el estado del corte siguiente lo incluye una sola vez, por el mismo monto.
+4. Escribe 0 o 40. Esperado: «El día en que se cargan las cuotas debe ser un número entre 1 y 31.».
+
+**T-159 — Una tarjeta sin el dato funciona igual que antes**
+1. En otra tarjeta deja vacío «Las cuotas se cargan el día». Esperado: las cuotas se cargan el día del corte, como antes, y «Próxima cuota» es la fecha del corte.
+
 ---
 
 ## 21. Resumen de resultados
@@ -1021,8 +1114,8 @@ Estas pruebas comprueban los pendientes pequeños del informe del 2 de diciembre
 | T-111 (la huella no protege el widget) | | |
 | T-112 (cuadros tocables y vistas de la gráfica) | | |
 | T-113 (vista AHORRO: ahorro negativo y sin ingresos) | | |
-| T-114 (aviso de transferencias sin clasificar, período actual y anterior) | | |
-| T-115 (interruptor «Sin transferencias») | | |
+| T-114 (aviso de transferencias sin clasificar) — reemplazada por T-143 a T-149 (D-1) | — | — |
+| T-115 (interruptor «Sin transferencias») — reemplazada por T-143 a T-149 (D-1) | — | — |
 | T-116 (selector Q / $) | | |
 | T-117 («Revisar (N)» cuenta «¿A qué cuenta fue?» y «Revisar también lo de antes») | | |
 | T-118 («PENDIENTE» en una línea y el botón flotante sin tapar montos) | | |
@@ -1050,6 +1143,23 @@ Estas pruebas comprueban los pendientes pequeños del informe del 2 de diciembre
 | T-140 (categoría sugerida en una visacuota) | | |
 | T-141 (aviso de estado estimado: tarjeta y capacidad) | | |
 | T-142 (elegir qué estado pagar) | | |
+| T-143 (transferencia sin destino no suma; «Por aclarar» en Inicio) | | |
+| T-144 («Aclarar»: Centro o preguntas) | | |
+| T-145 («A otra persona» suma y «Deshacer») | | |
+| T-146 («Pago de tarjeta» desde las preguntas) | | |
+| T-147 (detalle: «Fue a otra persona» y «Volver a por aclarar») | | |
+| T-148 (registro manual de Transferencia cuenta; aviso en Agregar) | | |
+| T-149 (Estadísticas sin interruptor) | | |
+| T-150 (migración: lo contestado sigue contando) | | |
+| T-151 («Deuda total» de la tarjeta) | | |
+| T-152 («DEUDA TARJETAS» en el resumen) | | |
+| T-153 («¿Crear también el gasto?») | | |
+| T-154 (barra inferior: nombre solo en la activa; TalkBack) | | |
+| T-155 (pestañas internas en dos líneas) | | |
+| T-156 (pagar dólares con quetzales) | | |
+| T-157 (unión con el SMS de la salida y deshacer) | | |
+| T-158 («Las cuotas se cargan el día 10») | | |
+| T-159 (tarjeta sin el dato: igual que antes) | | |
 
 ## Cómo reportar un problema
 
